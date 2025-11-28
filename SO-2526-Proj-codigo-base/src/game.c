@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
+#include <dirent.h>
 
 #define CONTINUE_PLAY 0
 #define NEXT_LEVEL 1
@@ -69,10 +70,11 @@ int play_board(board_t * game_board) {
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        printf("Usage: %s <level_directory>\n", argv[0]);
-        // TODO receive inputs
+        printf("Usage: %s <level_directory>\n", argv[0]);       //qunado perde-mos aparece isto
+        return 1;// TODO receive inputs
     }
-
+    
+    const char *levels_dir = argv[1];
     // Random seed for any random movements
     srand((unsigned int)time(NULL));
 
@@ -83,6 +85,16 @@ int main(int argc, char** argv) {
     int accumulated_points = 0;
     bool end_game = false;
     board_t game_board;
+
+    DIR *directory;                                                 //adicionei
+    struct dirent *entry;                                           //adicionei
+
+    directory = opendir(levels_dir);                                  //adicionei
+
+    if (directory == NULL){                                         //adicionei
+        printf("Erro ao abrir a diretoria levels");
+        return 1;
+    }
 
     while (!end_game) {
         load_level(&game_board, accumulated_points);
@@ -112,6 +124,8 @@ int main(int argc, char** argv) {
         print_board(&game_board);
         unload_level(&game_board);
     }    
+
+    closedir(directory);
 
     terminal_cleanup();
 
