@@ -1,20 +1,22 @@
-#include <stdlib.h>  // Precisa incluir isto
+#include <stdlib.h>
 #include <string.h>
 
-void parse_line(char *buffer){
-    char *token = strtok(buffer, " \t\n");  // Inclui espaço!
+void parse_line(char *buffer){  //mandar as linhas do ficheiro uma de cada vez
+    char *token = strtok(buffer, " \t\n"); //obter o token da linha
 
-    if(strcmp(token, "DIM") == 0){
-        token = strtok(NULL, " \t\n");
-        int linhas = atoi(token);  // Converte string "10" para int 10
+    if(token == NULL) return; // verificar linha vazia
+
+    if(strcmp(token, "DIM") == 0){ //verifica se a string e igual ao token
+        token = strtok(NULL, " \t\n"); //diz para comecar da ultima posicao
+        int linhas = atoi(token); //transforma numero de string em inteiro
         
-        token = strtok(NULL, " \t\n");
-        int colunas = atoi(token);  // Converte string "20" para int 20
+        token = strtok(NULL, " \t\n"); //diz para comecar da ultima posicao 
+        int colunas = atoi(token);
     }
 
     if(strcmp(token, "TEMPO") == 0){
         token = strtok(NULL, " \t\n");
-        int tempo = atoi(token);  // Converte para inteiro
+        int tempo = atoi(token);
     }
 
     if(strcmp(token, "PAC") == 0){
