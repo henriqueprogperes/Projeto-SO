@@ -4,6 +4,8 @@
 #include <time.h>
 #include <unistd.h>
 #include <dirent.h>
+#include <stdio.h>      
+#include <string.h>
 
 #define CONTINUE_PLAY 0
 #define NEXT_LEVEL 1
@@ -99,57 +101,65 @@ int main(int argc, char** argv) {
 
     char caminho[MAX_SIZE_COMMAND];
 
-    while ((entry = readir(directory) != NULL )) {
-
-        if (strcmp(entry->d_name,"." ) == 0 || strcmp(entry->d_name ,"..") == 0) continue;
-
-        if (strstr(entry->d_name, ".lvl") ){
-
-        }
-        else{
+// Itera os ficheiros tal como aparecem; processa só os .lvl
+    while ((entry = readdir(directory)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
             continue;
-        }
-        snprintf(caminho, sizeof(caminho), "levels/%s", entry->d_name);
+
+        // filtra apenas .lvl
+        if (!strstr(entry->d_name, ".lvl"))
+            continue;
+
+        // constrói caminho completo usando a diretoria recebida
+        snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);
+
         FILE *f = fopen(caminho, "r");
         if (!f) {
-            printf("Erro ao abrir ficheiro");
+            printf("Erro ao abrir ficheiro: %s\n", caminho);
             continue;
         }
+
+        // envia cada linha para o parser (stub externo)
         char buffer[MAX_SIZE_COMMAND];
         while (fgets(buffer, sizeof(buffer), f)) {
             parse_line(buffer);
         }
+        fclose(f);
+
+        // carrega e desenha o nível
         load_level(&game_board, accumulated_points);
         draw_board(&game_board, DRAW_MENU);
         refresh_screen();
-        fclose(f);
-    }
 
-    while (!end_game) {
+        // joga este nível até NEXT_LEVEL ou QUIT_GAME
+        while (true) {
+            int result = play_board(&game_board);
 
-        while(true) {
-            int result = play_board(&game_board); 
-
-            if(result == NEXT_LEVEL) {
+            if (result == NEXT_LEVEL) {
                 screen_refresh(&game_board, DRAW_WIN);
                 sleep_ms(game_board.tempo);
-                break;
+                accumulated_points = game_board.pacmans[0].points;
+                print_board(&game_board);
+                unload_level(&game_board);
+                break; // passa ao próximo .lvl do diretório
             }
 
-            if(result == QUIT_GAME) {
-                screen_refresh(&game_board, DRAW_GAME_OVER); 
+            if (result == QUIT_GAME) {
+                screen_refresh(&game_board, DRAW_GAME_OVER);
                 sleep_ms(game_board.tempo);
+                accumulated_points = game_board.pacmans[0].points;
+                print_board(&game_board);
+                unload_level(&game_board);
                 end_game = true;
-                break;
+                break; // termina o jogo
             }
-    
-            screen_refresh(&game_board, DRAW_MENU); 
 
-            accumulated_points = game_board.pacmans[0].points;      
+            screen_refresh(&game_board, DRAW_MENU);
+            accumulated_points = game_board.pacmans[0].points;
         }
-        print_board(&game_board);
-        unload_level(&game_board);
-    }    
+
+        if (end_game) break;
+    }
 
     closedir(directory);
 
