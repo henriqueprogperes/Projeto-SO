@@ -383,9 +383,6 @@ int load_level(board_t *board, int points) {
     board->n_ghosts = 2;
     board->n_pacmans = 1;
 
-    board->board = calloc(board->width * board->height, sizeof(board_pos_t));
-    board->pacmans = calloc(board->n_pacmans, sizeof(pacman_t));
-    board->ghosts = calloc(board->n_ghosts, sizeof(ghost_t));
 
     sprintf(board->level_name, "Static Level");
 

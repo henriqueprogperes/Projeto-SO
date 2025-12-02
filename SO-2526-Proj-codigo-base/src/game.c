@@ -96,7 +96,16 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    int cont_level = 1;
+
     while (!end_game) {
+        
+        while ((entry = readir(directory) != NULL )) {
+            if (strcmp(entry->d_name,"." ) == 0 || strcmp(entry->d_name ,"..") == 0) continue;
+            if (!strstr(entry->d_name, ".lvl")) continue;
+            
+        }
+        
         load_level(&game_board, accumulated_points);
         draw_board(&game_board, DRAW_MENU);
         refresh_screen();
