@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
             printf("Erro ao abrir ficheiro: %s\n", caminho);
             continue;
         }
-
+        parser_reset();
         // envia cada linha para o parser (stub externo)
         char buffer[MAX_SIZE_COMMAND];
         while (fgets(buffer, sizeof(buffer), f)) {
@@ -126,8 +126,10 @@ int main(int argc, char** argv) {
         }
         fclose(f);
 
+        parser_apply_to_board(&game_board);
         // carrega e desenha o nível
         load_level(&game_board, accumulated_points);
+        
         draw_board(&game_board, DRAW_MENU);
         refresh_screen();
 
