@@ -1,17 +1,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-void parse_line(char *buffer){  //mandar as linhas do ficheiro uma de cada vez
-    char *token = strtok(buffer, " \t\n"); //obter o token da linha
+void parse_line(char *buffer){
+    char *token = strtok(buffer, " \t\n");  // Inclui espaço!
 
-    if(token == NULL) return; // verificar linha vazia
-
-    if(strcmp(token, "DIM") == 0){ //verifica se a string e igual ao token
-        token = strtok(NULL, " \t\n"); //diz para comecar da ultima posicao
-        int linhas = atoi(token); //transforma numero de string em inteiro
+    if(strcmp(token, "DIM") == 0){
+        token = strtok(NULL, " \t\n");
+        int linhas = atoi(token);  // Converte string "10" para int 10
         
-        token = strtok(NULL, " \t\n"); //diz para comecar da ultima posicao 
-        int colunas = atoi(token);
+        token = strtok(NULL, " \t\n");
+        int colunas = atoi(token);  // Converte string "20" para int 20
     }
 
     if(strcmp(token, "TEMPO") == 0){
@@ -22,7 +20,7 @@ void parse_line(char *buffer){  //mandar as linhas do ficheiro uma de cada vez
     if(strcmp(token, "PAC") == 0){
         token = strtok(NULL, " \t\n");
         int linha = atoi(token);
-        
+
         token = strtok(NULL, " \t\n");
         int coluna = atoi(token);
     }
@@ -30,10 +28,10 @@ void parse_line(char *buffer){  //mandar as linhas do ficheiro uma de cada vez
     if(strcmp(token, "MON") == 0){
         token = strtok(NULL, " \t\n");
         int linha = atoi(token);
-        
+
         token = strtok(NULL, " \t\n");
         int coluna = atoi(token);
-        
+
         token = strtok(NULL, " \t\n");
         char tipo = token[0];
     }

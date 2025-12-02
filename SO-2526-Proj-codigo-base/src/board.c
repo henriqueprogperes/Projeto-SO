@@ -376,12 +376,12 @@ int load_ghost(board_t* board) {
 }
 
 int load_level(board_t *board, int points) {
-    board->height = 5;
-    board->width = 10;
-    board->tempo = 10;
+    //board->height = 5;
+    //board->width = 10;
+    //board->tempo = 10;
 
-    board->n_ghosts = 2;
-    board->n_pacmans = 1;
+    //board->n_ghosts = 2;
+    //board->n_pacmans = 1;
 
 
     sprintf(board->level_name, "Static Level");
