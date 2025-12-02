@@ -10,6 +10,7 @@
 #define QUIT_GAME 2
 #define LOAD_BACKUP 3
 #define CREATE_BACKUP 4
+#define MAX_SIZE_COMMAND 256
 
 void screen_refresh(board_t * game_board, int mode) {
     debug("REFRESH\n");
@@ -96,19 +97,35 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    int cont_level = 1;
+    char caminho[MAX_SIZE_COMMAND];
 
-    while (!end_game) {
-        
-        while ((entry = readir(directory) != NULL )) {
-            if (strcmp(entry->d_name,"." ) == 0 || strcmp(entry->d_name ,"..") == 0) continue;
-            if (!strstr(entry->d_name, ".lvl")) continue;
-            
+    while ((entry = readir(directory) != NULL )) {
+
+        if (strcmp(entry->d_name,"." ) == 0 || strcmp(entry->d_name ,"..") == 0) continue;
+
+        if (strstr(entry->d_name, ".lvl") ){
+
         }
-        
+        else{
+            continue;
+        }
+        snprintf(caminho, sizeof(caminho), "levels/%s", entry->d_name);
+        FILE *f = fopen(caminho, "r");
+        if (!f) {
+            printf("Erro ao abrir ficheiro");
+            continue;
+        }
+        char buffer[MAX_SIZE_COMMAND];
+        while (fgets(buffer, sizeof(buffer), f)) {
+            parse_line(buffer);
+        }
         load_level(&game_board, accumulated_points);
         draw_board(&game_board, DRAW_MENU);
         refresh_screen();
+        fclose(f);
+    }
+
+    while (!end_game) {
 
         while(true) {
             int result = play_board(&game_board); 
