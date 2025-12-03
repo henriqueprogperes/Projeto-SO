@@ -334,12 +334,27 @@ void kill_pacman(board_t* board, int pacman_index) {
 
 // Static Loading
 int load_pacman(board_t* board, int points) {
-        // Usar posição já definida pelo parser se válida; caso contrário, (1,1)
+    // Usar posição já definida pelo parser se válida
     int x = board->pacmans[0].pos_x;
     int y = board->pacmans[0].pos_y;
 
-    if (x < 0 || y < 0 || x >= board->width || y >= board->height) {
-        debug("Pacman position invalid or not set\n");
+    /* se posição inválida OU cai numa parede, escolhe primeira casa não-W */
+    if (x < 0 || y < 0 || x >= board->width || y >= board->height ||
+        board->board[y * board->width + x].content == 'W') {
+
+        debug("Pacman position invalid/not set or on wall, searching fallback\n");
+
+        int found = 0;
+        for (int j = 0; j < board->height && !found; j++) {
+            for (int i = 0; i < board->width && !found; i++) {
+                int idx = j * board->width + i;
+                if (board->board[idx].content != 'W') {
+                    x = i;
+                    y = j;
+                    found = 1;
+                }
+            }
+        }
     }
 
     // Coloca o Pacman no tabuleiro
