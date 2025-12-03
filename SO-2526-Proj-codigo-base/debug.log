@@ -1,4 +1,14 @@
 Pacman position invalid/not set or on wall, searching fallback
+KEY S
+REFRESH
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY D
+REFRESH
 KEY D
 REFRESH
 KEY D
@@ -6,36 +16,6 @@ REFRESH
 KEY D
 REFRESH
 KEY S
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY S
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY S
-REFRESH
-KEY D
-REFRESH
-KEY S
-REFRESH
-KEY A
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY W
-REFRESH
-KEY D
-REFRESH
-KEY A
-REFRESH
-KEY A
 REFRESH
 KEY W
 REFRESH
@@ -47,34 +27,25 @@ KEY A
 REFRESH
 KEY A
 REFRESH
-KEY A
-REFRESH
 KEY S
 REFRESH
 KEY A
+Killing 0 pacman
+
 REFRESH
-KEY A
-REFRESH
-KEY A
-REFRESH
-KEY S
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-=== [12960] LEVEL INFO ===
+=== [6262] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
-Monster files (1):
+Monster files (2):
   - 1.m
+  - 2.m
 
 === BOARD ===
 WWWWWWWWWWWWWW
-W          WWW
-W          WWW
-W   PWW      W
-W M  W       W
+WM         WWW
+W   M      WWW
+W    WW      W
+W    W       W
 WWWWWWWWWWWWWW
 ==================
