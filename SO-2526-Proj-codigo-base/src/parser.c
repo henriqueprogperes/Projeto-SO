@@ -6,6 +6,7 @@
 #include "board.h"
 #include "parser.h"
 
+
 static int g_rows = 0;
 static int g_cols = 0;
 static int g_tempo = 0;
@@ -53,6 +54,17 @@ void parser_reset(void) {
         g_pac_moves[i].command = '\0';
         g_pac_moves[i].turns = 0;
         g_pac_moves[i].turns_left = 0;
+
+void parse_line(char *buffer){
+    char *token = strtok(buffer, " \t\n");  // Inclui espaço!
+
+    if(strcmp(token, "DIM") == 0){
+        token = strtok(NULL, " \t\n");
+        int linhas = atoi(token);  // Converte string "10" para int 10
+        
+        token = strtok(NULL, " \t\n");
+        int colunas = atoi(token);  // Converte string "20" para int 20
+
     }
 
     g_mon_count = 0;
