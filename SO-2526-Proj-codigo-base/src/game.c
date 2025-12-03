@@ -20,6 +20,8 @@
 static int backup_exists = 0;
 static board_t backup_board;
 static int backup_points = 0;
+static int backup_control = 0;
+
 
 static void free_board_arrays(board_t *b) {
     if (!b) return;
@@ -193,8 +195,14 @@ int play_board(board_t * game_board) {
 
     // G: criar checkpoint (backup)
     if (play->command == 'G') {
-        debug("PLAY_BOARD: RECEBI TECLA G (backup_exists=%d)\n", backup_exists);
+    debug("PLAY_BOARD: RECEBI TECLA G (backup_exists=%d)\n", backup_exists);
+    if (backup_control == 0) { // Permite criar apenas uma vez durante o jogo
+        backup_control = 1;
         return CREATE_BACKUP;
+    }
+    // Se o backup já existir, não faz nada
+    debug("Backup já foi criado, não pode criar outro.\n");
+    return CONTINUE_PLAY;
     }
 
 
@@ -233,7 +241,6 @@ int main(int argc, char** argv) {
         dprintf(STDOUT_FILENO, "Usage: %s <level_directory>\n", argv[0]);
         return 1;
     }
-    
     const char *levels_dir = argv[1];
     srand((unsigned int)time(NULL));
 
