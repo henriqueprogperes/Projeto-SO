@@ -11,6 +11,3 @@ POS 2 6
 # Os comandos possíveis são A (esq.), D (dir.), W (cima.), S (baixo)
 # R (direcção aleatória), T (espera um número de jogadas), C (carregar)
 A
-W
-S
-D

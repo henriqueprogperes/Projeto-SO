@@ -298,14 +298,31 @@ void parse_line(char *buffer, const char *levels_dir) {
 
     if (strcmp(token, "MON") == 0) {
         g_mon_count = 0;
+
+        /* 1º: ler TODOS os nomes da linha MON usando strtok */
         char *fname = strtok(NULL, " \t\n");
         while (fname && g_mon_count < MAX_GHOSTS) {
-            read_mon_file(levels_dir, fname, g_mon_count);
+            /* guardar o nome numa cópia interna */
+            strncpy(g_mon_file[g_mon_count], fname, sizeof(g_mon_file[g_mon_count]) - 1);
+            g_mon_file[g_mon_count][sizeof(g_mon_file[g_mon_count]) - 1] = '\0';
+            g_mon_nmoves[g_mon_count] = 0;
+            g_mon_passo[g_mon_count] = 0;
+            g_mon_pos_x[g_mon_count] = -1;
+            g_mon_pos_y[g_mon_count] = -1;
+
             g_mon_count++;
             fname = strtok(NULL, " \t\n");
         }
+
+        /* 2º: só agora, depois do strtok acabar, abrimos e lemos os .m */
+        for (int i = 0; i < g_mon_count; i++) {
+            read_mon_file(levels_dir, g_mon_file[i], i);
+        }
+
         return;
     }
+
+
 
     // outras linhas são ignoradas
 }
