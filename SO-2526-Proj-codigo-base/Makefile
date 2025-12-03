@@ -36,8 +36,9 @@ $(BIN_DIR)/$(TARGET): $(OBJS) | folders
 	$(CC) -I $(INCLUDE_DIR) $(CFLAGS) -o $(OBJ_DIR)/$@ -c $<
 
 # run the program
+LEVELS_DIR ?= levels
 run: pacmanist
-	@./$(BIN_DIR)/$(TARGET)
+	@./$(BIN_DIR)/$(TARGET) $(LEVELS_DIR)
 
 # Create folders
 folders:
