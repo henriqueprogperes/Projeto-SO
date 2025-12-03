@@ -61,7 +61,8 @@ void draw_board(board_t* board, int mode) {
         break;
 
     case DRAW_MENU:
-        mvprintw(1, 0, "Level: %s | Use W/A/S/D to move | Q to quit | G to quicksave ", board->level_name);
+        mvprintw(1, 0, "Level: %s | Use W/A/S/D to move | Q to quit | G to quicksave ",
+                 board->level_name);
         break;
     }
 
@@ -133,7 +134,7 @@ void draw_board(board_t* board, int mode) {
     // Draw score/status at the bottom
     attron(COLOR_PAIR(5));
     mvprintw(start_row + board->height + 1, 0, "Points: %d",
-             board->pacmans[0].points); // Assuming first pacman for now
+             board->pacmans[0].points);
     attroff(COLOR_PAIR(5));
 }
 
@@ -145,7 +146,6 @@ void draw(char c, int colour_i, int pos_x, int pos_y) {
 }
 
 void refresh_screen() {
-    // Update the physical screen with the virtual screen
     refresh();
 }
 
@@ -153,7 +153,6 @@ char get_input() {
     // Get a character from the keyboard
     int ch = getch();
 
-    // getch() returns ERR if no input is available
     if (ch == ERR) {
         return '\0'; // No input
     }
@@ -166,7 +165,7 @@ char get_input() {
         case 'A':
         case 'D':
         case 'Q':
-
+        case 'G':     // <---- ADICIONADO AQUI PARA SUPORTAR BACKUP
             return (char)ch;
         
         default:
@@ -175,6 +174,5 @@ char get_input() {
 }
 
 void terminal_cleanup() {
-    // Restore terminal settings and clean up ncurses
     endwin();
 }

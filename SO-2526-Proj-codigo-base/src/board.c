@@ -429,12 +429,6 @@ int load_level(board_t *board, int points) {
 }
 
 
-void unload_level(board_t * board) {
-    free(board->board);
-    free(board->pacmans);
-    free(board->ghosts);
-}
-
 void open_debug_file(char *filename) {
     debugfile = fopen(filename, "w");
 }
@@ -497,3 +491,19 @@ void print_board(board_t *board) {
 
     debug("%s", buffer);
 }
+
+void unload_level(board_t * board) {
+    if (!board) return;
+
+    free(board->board);
+    board->board = NULL;
+
+    free(board->pacmans);
+    board->pacmans = NULL;
+    board->n_pacmans = 0;
+
+    free(board->ghosts);
+    board->ghosts = NULL;
+    board->n_ghosts = 0;
+}
+
