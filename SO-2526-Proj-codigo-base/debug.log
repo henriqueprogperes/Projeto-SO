@@ -8,9 +8,6 @@ REFRESH
 REFRESH
 REFRESH
 REFRESH
-REFRESH
-REFRESH
-REFRESH
 KEY S
 REFRESH
 KEY D
@@ -21,24 +18,98 @@ KEY D
 REFRESH
 KEY G
 PLAY_BOARD: RECEBI TECLA G (backup_exists=0)
+Backup criado no nível 1.lvl
+KEY W
+Killing 0 pacman
+
+Morte detectada, voltando ao nível 1.lvl
+Pacman position invalid/not set or on wall, searching fallback
+Backup restaurado para nível 1.lvl
+KEY S
+REFRESH
+KEY A
+Killing 0 pacman
+
+Morte detectada, voltando ao nível 1.lvl
+Pacman position invalid/not set or on wall, searching fallback
+Backup restaurado para nível 1.lvl
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY W
+REFRESH
+=== [5753] LEVEL INFO ===
+Dimensions: 6 x 14
+Tempo: 10
+Pacman file: 
+Monster files (2):
+  - 1.m
+  - 2.m
+
+=== BOARD ===
+WWWWWWWWWWWWWW
+W          WWW
+W   M P    WWW
+W            W
+W M          W
+WWWWWWWWWWWWWW
+==================
+Pacman position invalid/not set or on wall, searching fallback
+KEY S
+REFRESH
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY W
+Killing 0 pacman
+
+Morte detectada, voltando ao nível 1.lvl
+Pacman position invalid/not set or on wall, searching fallback
+Backup restaurado para nível 1.lvl
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY W
+REFRESH
+=== [5753] LEVEL INFO ===
+Dimensions: 6 x 14
+Tempo: 10
+Pacman file: 
+Monster files (2):
+  - 1.m
+  - 2.m
+
+=== BOARD ===
+WWWWWWWWWWWWWW
+W          WWW
+W   M P    WWW
+W            W
+WM           W
+WWWWWWWWWWWWWW
+==================
+Pacman position invalid/not set or on wall, searching fallback
+KEY S
+REFRESH
+KEY D
+REFRESH
+KEY D
+REFRESH
 KEY D
 REFRESH
 KEY S
 REFRESH
-KEY A
-REFRESH
-KEY A
-Killing 0 pacman
-
 KEY D
 REFRESH
 KEY D
 REFRESH
-KEY D
-REFRESH
-KEY W
-REFRESH
-=== [5262] LEVEL INFO ===
+=== [5753] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -48,39 +119,9 @@ Monster files (2):
 
 === BOARD ===
 WWWWWWWWWWWWWW
-W          WWW
-W   M P    WWW
-WM           W
-W            W
-WWWWWWWWWWWWWW
-==================
-Pacman position invalid/not set or on wall, searching fallback
-KEY D
-REFRESH
-KEY D
-Killing 0 pacman
-
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY W
-REFRESH
-=== [5262] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-W          WWW
-W   M P    WWW
-W            W
-WM           W
+W         W  W
+W   M     W  W
+W     P   W  W
+W M       W  W
 WWWWWWWWWWWWWW
 ==================

@@ -21,6 +21,7 @@ static int backup_exists = 0;
 static board_t backup_board;
 static int backup_points = 0;
 static int backup_control = 0;
+static char backup_level_file[256]; 
 
 
 static void free_board_arrays(board_t *b) {
@@ -39,10 +40,11 @@ static void clear_backup(void) {
     memset(&backup_board, 0, sizeof(backup_board));
     backup_exists = 0;
     backup_points = 0;
+    backup_level_file[0] = '\0'; // <- limpar nome do nível
 }
 
 /* cria cópia profunda (deep copy) do estado atual */
-static void create_backup_from(board_t *src, int points) {
+static void create_backup_from(board_t *src, int points, const char *level_file) {
     if (backup_exists) return;
 
     memset(&backup_board, 0, sizeof(backup_board));
@@ -79,6 +81,8 @@ static void create_backup_from(board_t *src, int points) {
     }
 
     backup_points = points;
+    strncpy(backup_level_file, level_file, sizeof(backup_level_file)-1);
+    backup_level_file[sizeof(backup_level_file)-1] = '\0';
     backup_exists = 1;
 }
 
@@ -264,7 +268,7 @@ int main(int argc, char** argv) {
     }
 
     char caminho[1024];
-
+    int need_restore = 0;
     // Itera os ficheiros tal como aparecem; processa só os .lvl
     while (!end_game && (entry = readdir(directory)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
@@ -275,6 +279,10 @@ int main(int argc, char** argv) {
 
         snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);
         
+        if (need_restore && strcmp(entry->d_name, backup_level_file) != 0) {
+            debug("Saltando nível %s (procurando %s)\n", entry->d_name, backup_level_file);
+            continue;
+        }
 
         // POSIX: ler ficheiro e enviar linhas ao parser
         parse_level_file_posix(caminho, levels_dir);
@@ -282,6 +290,13 @@ int main(int argc, char** argv) {
         parser_apply_to_board(&game_board);
 
         load_level(&game_board, accumulated_points);
+
+        if (need_restore) {
+            restore_backup_to(&game_board, &accumulated_points);
+            need_restore = 0;
+            debug("Backup restaurado para nível %s\n", entry->d_name);
+        }
+
         draw_board(&game_board, DRAW_MENU);
         refresh_screen();
 
@@ -301,7 +316,8 @@ int main(int argc, char** argv) {
                     }
                     else if (pid > 0) {
                         // Processo pai → guarda o estado do jogo
-                        create_backup_from(&game_board, accumulated_points);
+                        create_backup_from(&game_board, accumulated_points, entry->d_name);
+                        debug("Backup criado no nível %s\n", entry->d_name);
                     }
                 }
 
@@ -313,11 +329,15 @@ int main(int argc, char** argv) {
             if (result == LOAD_BACKUP) {
 
                 if (backup_exists) {
-                    restore_backup_to(&game_board, &accumulated_points);
-
-                    draw_board(&game_board, DRAW_MENU);
-                    refresh_screen();
-                    continue;
+                    // Limpar o nível atual
+                    unload_level(&game_board);
+                    
+                    // Reiniciar o readdir para o início
+                    rewinddir(directory);
+                    need_restore = 1; // Ativar flag de restauro
+                    
+                    debug("Morte detectada, voltando ao nível %s\n", backup_level_file);
+                    break; // Sai do loop interno para recarregar níveis
                 }
                 else {
                     // sem backup → comportamento normal
