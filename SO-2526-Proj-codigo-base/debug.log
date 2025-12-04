@@ -1,4 +1,20 @@
 Pacman position invalid/not set or on wall, searching fallback
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+REFRESH
+KEY S
+REFRESH
+KEY D
+REFRESH
 KEY S
 REFRESH
 KEY D
@@ -7,7 +23,11 @@ KEY G
 PLAY_BOARD: RECEBI TECLA G (backup_exists=0)
 KEY D
 REFRESH
-KEY W
+KEY S
+REFRESH
+KEY A
+REFRESH
+KEY A
 Killing 0 pacman
 
 KEY D
@@ -16,9 +36,9 @@ KEY D
 REFRESH
 KEY D
 REFRESH
-KEY D
+KEY W
 REFRESH
-=== [12208] LEVEL INFO ===
+=== [5262] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -29,27 +49,26 @@ Monster files (2):
 === BOARD ===
 WWWWWWWWWWWWWW
 W          WWW
-W  M  P    WWW
-W            W
+W   M P    WWW
 WM           W
+W            W
 WWWWWWWWWWWWWW
 ==================
 Pacman position invalid/not set or on wall, searching fallback
-KEY S
-REFRESH
 KEY D
 REFRESH
 KEY D
-REFRESH
-KEY G
-PLAY_BOARD: RECEBI TECLA G (backup_exists=0)
-Backup já foi criado, não pode criar outro.
-REFRESH
-KEY W
 Killing 0 pacman
 
+KEY D
 REFRESH
-=== [12208] LEVEL INFO ===
+KEY D
+REFRESH
+KEY D
+REFRESH
+KEY W
+REFRESH
+=== [5262] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -59,9 +78,9 @@ Monster files (2):
 
 === BOARD ===
 WWWWWWWWWWWWWW
-W  M      W  W
-W         W  W
-W         W  W
-WM        W  W
+W          WWW
+W   M P    WWW
+W            W
+WM           W
 WWWWWWWWWWWWWW
 ==================

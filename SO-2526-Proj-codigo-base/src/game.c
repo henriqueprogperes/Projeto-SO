@@ -274,7 +274,7 @@ int main(int argc, char** argv) {
             continue;
 
         snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);
-        clear_backup();
+        
 
         // POSIX: ler ficheiro e enviar linhas ao parser
         parse_level_file_posix(caminho, levels_dir);
@@ -285,7 +285,7 @@ int main(int argc, char** argv) {
         draw_board(&game_board, DRAW_MENU);
         refresh_screen();
 
-                while (true) {
+        while (true) {
 
             int result = play_board(&game_board);
 
@@ -349,6 +349,7 @@ int main(int argc, char** argv) {
                 print_board(&game_board);
                 unload_level(&game_board);
                 end_game = true;
+                clear_backup();
                 break;
             }
 
