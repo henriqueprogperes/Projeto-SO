@@ -3,47 +3,34 @@ KEY S
 REFRESH
 KEY D
 REFRESH
-KEY D
-REFRESH
-KEY S
-REFRESH
-KEY D
-REFRESH
 KEY G
 PLAY_BOARD: RECEBI TECLA G (backup_control=0)
-[PAI 9971] Esperando filho 9972...
-[FILHO 9972] Iniciando após checkpoint
+[PAI 5804] Esperando filho 5805...
+[FILHO 5805] Iniciando após checkpoint
 KEY W
+REFRESH
+KEY D
 Killing 0 pacman
 
-[FILHO 9972] Morreu, voltando ao checkpoint
+[FILHO 5805] Morreu, voltando ao checkpoint
 REFRESH
-[PAI 9971] Filho terminou com código 0
-[PAI 9971] Restaurando checkpoint
-[PAI 9971] Esperando filho 9973...
-[FILHO 9973] Iniciando após checkpoint
+[PAI 5804] Filho terminou com código 0
+[PAI 5804] Restaurando checkpoint
+[PAI 5804] Esperando filho 5806...
+[FILHO 5806] Iniciando após checkpoint
 KEY S
 REFRESH
-KEY A
+KEY D
 REFRESH
-KEY A
+KEY D
 REFRESH
-KEY A
-Killing 0 pacman
-
-[FILHO 9973] Morreu, voltando ao checkpoint
-REFRESH
-[PAI 9971] Filho terminou com código 0
-[PAI 9971] Restaurando checkpoint
-[PAI 9971] Esperando filho 9990...
-[FILHO 9990] Iniciando após checkpoint
 KEY D
 REFRESH
 KEY D
 REFRESH
 KEY W
 REFRESH
-=== [9990] LEVEL INFO ===
+=== [5806] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -60,28 +47,30 @@ WM           W
 WWWWWWWWWWWWWW
 ==================
 Pacman position invalid/not set or on wall, searching fallback
+KEY D
+REFRESH
+KEY D
+Killing 0 pacman
+
+[FILHO 5806] Morreu, voltando ao checkpoint
+REFRESH
+[PAI 5804] Filho terminou com código 0
+[PAI 5804] Restaurando checkpoint
+[PAI 5804] Esperando filho 5807...
+[FILHO 5807] Iniciando após checkpoint
 KEY S
 REFRESH
 KEY D
 REFRESH
 KEY D
 REFRESH
-KEY W
-Killing 0 pacman
-
-[FILHO 9990] Morreu, voltando ao checkpoint
-REFRESH
-[PAI 9971] Filho terminou com código 0
-[PAI 9971] Restaurando checkpoint
-[PAI 9971] Esperando filho 9999...
-[FILHO 9999] Iniciando após checkpoint
-KEY D
-REFRESH
 KEY D
 REFRESH
 KEY W
 REFRESH
-=== [9999] LEVEL INFO ===
+KEY D
+REFRESH
+=== [5807] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -98,6 +87,12 @@ WM           W
 WWWWWWWWWWWWWW
 ==================
 Pacman position invalid/not set or on wall, searching fallback
+KEY D
+REFRESH
+KEY S
+REFRESH
+KEY D
+REFRESH
 KEY S
 REFRESH
 KEY D
@@ -106,13 +101,7 @@ KEY D
 REFRESH
 KEY D
 REFRESH
-KEY S
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-=== [9999] LEVEL INFO ===
+=== [5807] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -124,15 +113,15 @@ Monster files (2):
 WWWWWWWWWWWWWW
 W    WWW  W  W
 W   M     W  W
-W M   P   W  W
+WM    P   W  W
 W         W  W
 WWWWWWWWWWWWWW
 ==================
-[FILHO 9999] Completou todos os níveis!
-[PAI 9971] Filho terminou com código 3
-[PAI 9971] Filho venceu o jogo!
+[FILHO 5807] Completou todos os níveis!
+[PAI 5804] Filho terminou com código 3
+[PAI 5804] Filho venceu o jogo!
 REFRESH
-=== [9971] LEVEL INFO ===
+=== [5804] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -142,9 +131,9 @@ Monster files (2):
 
 === BOARD ===
 WWWWWWWWWWWWWW
-W          WWW
 W  M       WWW
-WM  P        W
+W P        WWW
+WM           W
 W            W
 WWWWWWWWWWWWWW
 ==================

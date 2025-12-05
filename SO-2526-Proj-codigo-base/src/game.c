@@ -144,6 +144,7 @@ int main(int argc, char** argv) {
 
     char caminho[1024];
     struct dirent *entry;
+    int level_number = 1; // Adiciona contador de níveis
 
     while (!end_game && (entry = readdir(directory)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
@@ -156,6 +157,10 @@ int main(int argc, char** argv) {
 
         parse_level_file_posix(caminho, levels_dir);
         parser_apply_to_board(&game_board);
+        
+        // Define o nome do nível antes de load_level
+        snprintf(game_board.level_name, sizeof(game_board.level_name), "Level %d", level_number);
+        
         load_level(&game_board, accumulated_points);
 
         draw_board(&game_board, DRAW_MENU);
@@ -241,6 +246,7 @@ int main(int argc, char** argv) {
                 accumulated_points = game_board.pacmans[0].points;
                 print_board(&game_board);
                 unload_level(&game_board);
+                level_number++; // Incrementa o número do nível
                 break; // próximo nível
             }
 

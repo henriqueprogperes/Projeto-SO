@@ -401,7 +401,7 @@ int load_level(board_t *board, int points) {
     //board->n_ghosts = 2;
     //board->n_pacmans = 1;
 
-    sprintf(board->level_name, "Static Level");
+    //sprintf(board->level_name, "Static Level");
 
     int has_map = (board->board != NULL && board->width > 0 && board->height > 0);
 
