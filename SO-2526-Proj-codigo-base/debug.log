@@ -1,14 +1,7 @@
 Pacman position invalid/not set or on wall, searching fallback
-REFRESH
-REFRESH
-REFRESH
-REFRESH
-REFRESH
-REFRESH
-REFRESH
-REFRESH
-REFRESH
 KEY S
+REFRESH
+KEY D
 REFRESH
 KEY D
 REFRESH
@@ -17,31 +10,40 @@ REFRESH
 KEY D
 REFRESH
 KEY G
-PLAY_BOARD: RECEBI TECLA G (backup_exists=0)
-Backup criado no nível 1.lvl
+PLAY_BOARD: RECEBI TECLA G (backup_control=0)
+[PAI 9971] Esperando filho 9972...
+[FILHO 9972] Iniciando após checkpoint
 KEY W
 Killing 0 pacman
 
-Morte detectada, voltando ao nível 1.lvl
-Pacman position invalid/not set or on wall, searching fallback
-Backup restaurado para nível 1.lvl
+[FILHO 9972] Morreu, voltando ao checkpoint
+REFRESH
+[PAI 9971] Filho terminou com código 0
+[PAI 9971] Restaurando checkpoint
+[PAI 9971] Esperando filho 9973...
+[FILHO 9973] Iniciando após checkpoint
 KEY S
+REFRESH
+KEY A
+REFRESH
+KEY A
 REFRESH
 KEY A
 Killing 0 pacman
 
-Morte detectada, voltando ao nível 1.lvl
-Pacman position invalid/not set or on wall, searching fallback
-Backup restaurado para nível 1.lvl
-KEY D
+[FILHO 9973] Morreu, voltando ao checkpoint
 REFRESH
+[PAI 9971] Filho terminou com código 0
+[PAI 9971] Restaurando checkpoint
+[PAI 9971] Esperando filho 9990...
+[FILHO 9990] Iniciando após checkpoint
 KEY D
 REFRESH
 KEY D
 REFRESH
 KEY W
 REFRESH
-=== [5753] LEVEL INFO ===
+=== [9990] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -54,7 +56,7 @@ WWWWWWWWWWWWWW
 W          WWW
 W   M P    WWW
 W            W
-W M          W
+WM           W
 WWWWWWWWWWWWWW
 ==================
 Pacman position invalid/not set or on wall, searching fallback
@@ -67,18 +69,19 @@ REFRESH
 KEY W
 Killing 0 pacman
 
-Morte detectada, voltando ao nível 1.lvl
-Pacman position invalid/not set or on wall, searching fallback
-Backup restaurado para nível 1.lvl
-KEY D
+[FILHO 9990] Morreu, voltando ao checkpoint
 REFRESH
+[PAI 9971] Filho terminou com código 0
+[PAI 9971] Restaurando checkpoint
+[PAI 9971] Esperando filho 9999...
+[FILHO 9999] Iniciando após checkpoint
 KEY D
 REFRESH
 KEY D
 REFRESH
 KEY W
 REFRESH
-=== [5753] LEVEL INFO ===
+=== [9999] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -109,7 +112,7 @@ KEY D
 REFRESH
 KEY D
 REFRESH
-=== [5753] LEVEL INFO ===
+=== [9999] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -119,9 +122,29 @@ Monster files (2):
 
 === BOARD ===
 WWWWWWWWWWWWWW
-W         W  W
+W    WWW  W  W
 W   M     W  W
-W     P   W  W
-W M       W  W
+W M   P   W  W
+W         W  W
+WWWWWWWWWWWWWW
+==================
+[FILHO 9999] Completou todos os níveis!
+[PAI 9971] Filho terminou com código 3
+[PAI 9971] Filho venceu o jogo!
+REFRESH
+=== [9971] LEVEL INFO ===
+Dimensions: 6 x 14
+Tempo: 10
+Pacman file: 
+Monster files (2):
+  - 1.m
+  - 2.m
+
+=== BOARD ===
+WWWWWWWWWWWWWW
+W          WWW
+W  M       WWW
+WM  P        W
+W            W
 WWWWWWWWWWWWWW
 ==================
