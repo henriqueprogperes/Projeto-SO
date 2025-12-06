@@ -19,6 +19,7 @@
 #define MAX_SIZE_COMMAND 256
 
 static int backup_control = 0;
+static int backup_used = 0;  // Nova flag: 0 = backup não usado, 1 = já foi usado uma vez
 
 // Leitura POSIX de um ficheiro e envio linha-a-linha para parse_line
 static void parse_level_file_posix(const char *path, const char *levels_dir) {
@@ -224,11 +225,25 @@ int main(int argc, char** argv) {
                                 break;
                             }
                             
-                            // exit_code == 0: morreu → restaurar checkpoint e criar novo filho
-                            debug("[PAI %d] Restaurando checkpoint\n", getpid());
-                            draw_board(&game_board, DRAW_MENU);
-                            refresh_screen();
-                            // Volta ao início do while(true) → cria novo filho
+                            // exit_code == 0: morreu
+                            if (backup_used == 0) {
+                                // Primeira morte: restaurar checkpoint
+                                backup_used = 1;  // Marca que o backup já foi usado
+                                debug("[PAI %d] Primeira morte - Restaurando checkpoint (backup_used agora = 1)\n", getpid());
+                                draw_board(&game_board, DRAW_MENU);
+                                refresh_screen();
+                                // Volta ao início do while(true) → cria novo filho
+                            } else {
+                                // Segunda morte: game over definitivo
+                                debug("[PAI %d] Segunda morte - Game Over (backup já foi usado)\n", getpid());
+                                screen_refresh(&game_board, DRAW_GAME_OVER);
+                                sleep_ms(game_board.tempo);
+                                accumulated_points = game_board.pacmans[0].points;
+                                print_board(&game_board);
+                                unload_level(&game_board);
+                                end_game = true;
+                                break;
+                            }
                         }
                     }
                 }

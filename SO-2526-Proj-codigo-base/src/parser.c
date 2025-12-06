@@ -251,7 +251,6 @@ static void read_mon_file(const char *levels_dir, const char *fname, int idx) {
 
 void parse_line(char *buffer, const char *levels_dir) {
     if (!buffer) return;
-
     size_t n = strlen(buffer);
     if (n > 0 && (buffer[n-1] == '\n' || buffer[n-1] == '\r')) buffer[n-1] = '\0';
     if (buffer[0] == '#' || buffer[0] == '\0') return;

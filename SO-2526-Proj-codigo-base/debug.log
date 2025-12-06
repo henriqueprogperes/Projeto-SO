@@ -5,21 +5,8 @@ KEY D
 REFRESH
 KEY G
 PLAY_BOARD: RECEBI TECLA G (backup_control=0)
-[PAI 5804] Esperando filho 5805...
-[FILHO 5805] Iniciando após checkpoint
-KEY W
-REFRESH
-KEY D
-Killing 0 pacman
-
-[FILHO 5805] Morreu, voltando ao checkpoint
-REFRESH
-[PAI 5804] Filho terminou com código 0
-[PAI 5804] Restaurando checkpoint
-[PAI 5804] Esperando filho 5806...
-[FILHO 5806] Iniciando após checkpoint
-KEY S
-REFRESH
+[PAI 8286] Esperando filho 8290...
+[FILHO 8290] Iniciando após checkpoint
 KEY D
 REFRESH
 KEY D
@@ -28,9 +15,7 @@ KEY D
 REFRESH
 KEY D
 REFRESH
-KEY W
-REFRESH
-=== [5806] LEVEL INFO ===
+=== [8290] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -41,9 +26,9 @@ Monster files (2):
 === BOARD ===
 WWWWWWWWWWWWWW
 W          WWW
-W   M P    WWW
+W  M  P    WWW
 W            W
-WM           W
+W M          W
 WWWWWWWWWWWWWW
 ==================
 Pacman position invalid/not set or on wall, searching fallback
@@ -52,25 +37,21 @@ REFRESH
 KEY D
 Killing 0 pacman
 
-[FILHO 5806] Morreu, voltando ao checkpoint
+[FILHO 8290] Morreu, voltando ao checkpoint
 REFRESH
-[PAI 5804] Filho terminou com código 0
-[PAI 5804] Restaurando checkpoint
-[PAI 5804] Esperando filho 5807...
-[FILHO 5807] Iniciando após checkpoint
-KEY S
-REFRESH
+[PAI 8286] Filho terminou com código 0
+[PAI 8286] Primeira morte - Restaurando checkpoint (backup_used agora = 1)
+[PAI 8286] Esperando filho 8291...
+[FILHO 8291] Iniciando após checkpoint
 KEY D
 REFRESH
 KEY D
 REFRESH
 KEY D
 REFRESH
-KEY W
-REFRESH
 KEY D
 REFRESH
-=== [5807] LEVEL INFO ===
+=== [8291] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -81,47 +62,23 @@ Monster files (2):
 === BOARD ===
 WWWWWWWWWWWWWW
 W          WWW
-W   M P    WWW
+W  M  P    WWW
 W            W
-WM           W
+W M          W
 WWWWWWWWWWWWWW
 ==================
 Pacman position invalid/not set or on wall, searching fallback
 KEY D
 REFRESH
-KEY S
-REFRESH
 KEY D
-REFRESH
-KEY S
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-=== [5807] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
+Killing 0 pacman
 
-=== BOARD ===
-WWWWWWWWWWWWWW
-W    WWW  W  W
-W   M     W  W
-WM    P   W  W
-W         W  W
-WWWWWWWWWWWWWW
-==================
-[FILHO 5807] Completou todos os níveis!
-[PAI 5804] Filho terminou com código 3
-[PAI 5804] Filho venceu o jogo!
+[FILHO 8291] Morreu, voltando ao checkpoint
 REFRESH
-=== [5804] LEVEL INFO ===
+[PAI 8286] Filho terminou com código 0
+[PAI 8286] Segunda morte - Game Over (backup já foi usado)
+REFRESH
+=== [8286] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -133,7 +90,7 @@ Monster files (2):
 WWWWWWWWWWWWWW
 W  M       WWW
 W P        WWW
-WM           W
 W            W
+WM           W
 WWWWWWWWWWWWWW
 ==================
