@@ -1,3 +1,5 @@
+//game.c
+
 #include "board.h"
 #include "display.h"
 #include <stdlib.h>
@@ -11,6 +13,7 @@
 #include <parser.h>
 #include <sys/wait.h>
 #include "parser.h"
+#include <pthread.h>
 
 #define CONTINUE_PLAY 0
 #define NEXT_LEVEL 1
@@ -19,7 +22,12 @@
 #define MAX_SIZE_COMMAND 256
 
 static int backup_control = 0;
-static int backup_used = 0;  // Nova flag: 0 = backup não usado, 1 = já foi usado uma vez
+static int backup_used = 0;
+
+// ========== VARIÁVEIS GLOBAIS PARA THREADS ==========
+pthread_mutex_t trinco = PTHREAD_MUTEX_INITIALIZER;
+static int game_running = 1;
+static int game_result = CONTINUE_PLAY;
 
 // Leitura POSIX de um ficheiro e envio linha-a-linha para parse_line
 static void parse_level_file_posix(const char *path, const char *levels_dir) {
@@ -65,60 +73,248 @@ void screen_refresh(board_t * game_board, int mode) {
         sleep_ms(game_board->tempo);       
 }
 
-int play_board(board_t * game_board) {
-    pacman_t* pacman = &game_board->pacmans[0];
-    command_t* play;
+typedef struct {
+    board_t* board;
+    int pacman_index;
+} pacman_thread_args_t;
 
-    if (pacman->n_moves == 0) {
-        command_t c; 
-        c.command = get_input();
+typedef struct {
+    board_t* board;
+    int ghost_index;
+} ghost_thread_args_t;
 
-        if (c.command == '\0')
-            return CONTINUE_PLAY;
+typedef struct {
+    board_t* board;
+} draw_thread_args_t;
 
-        c.turns = 1;
-        c.turns_left = 1;
-        play = &c;
-    }
-    else {
-        play = &pacman->moves[pacman->current_move % pacman->n_moves];
-    }
-
-    debug("KEY %c\n", play->command);
-
-    if (play->command == 'Q') {
-        return QUIT_GAME;
-    }
-
-    if (play->command == 'G') {
-        debug("PLAY_BOARD: RECEBI TECLA G (backup_control=%d)\n", backup_control);
-        if (backup_control == 0) {
-            backup_control = 1;
-            return CREATE_BACKUP;
+// ========== THREAD DO PACMAN ==========
+void* pacman_thread_fn(void* arg) {
+    pacman_thread_args_t* args = (pacman_thread_args_t*)arg;
+    board_t* board = args->board;
+    pacman_t* pacman = &board->pacmans[args->pacman_index];
+    
+    while (game_running) {
+        command_t* play;
+        
+        pthread_mutex_lock(&trinco);
+        
+        if (!game_running) {
+            pthread_mutex_unlock(&trinco);
+            break;
         }
-        debug("Backup já foi criado, não pode criar outro.\n");
-        return CONTINUE_PLAY;
-    }
-
-    int result = move_pacman(game_board, 0, play);
-    if (result == REACHED_PORTAL) {
-        return NEXT_LEVEL;
-    }
-
-    if (result == DEAD_PACMAN) {
-        return DEAD_PACMAN;
+        
+        // ========== ADICIONAR VERIFICAÇÃO AQUI ==========
+        if (!pacman->alive) {
+            game_result = DEAD_PACMAN;
+            game_running = 0;
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
+        // ================================================
+        
+        // Se Pacman é controlado pelo utilizador
+        if (pacman->n_moves == 0) {
+            pthread_mutex_unlock(&trinco);
+            
+            command_t c;
+            c.command = get_input();
+            
+            if (c.command == '\0') {
+                // ========== VERIFICAR NOVAMENTE ANTES DE CONTINUAR ==========
+                pthread_mutex_lock(&trinco);
+                if (!pacman->alive) {
+                    game_result = DEAD_PACMAN;
+                    game_running = 0;
+                    pthread_mutex_unlock(&trinco);
+                    break;
+                }
+                pthread_mutex_unlock(&trinco);
+                // ============================================================
+                
+                sleep_ms(10);
+                continue;
+            }
+            
+            c.turns = 1;
+            c.turns_left = 1;
+            play = &c;
+            
+            pthread_mutex_lock(&trinco);
+            
+            // ========== VERIFICAR ANTES DE PROCESSAR COMANDO ==========
+            if (!pacman->alive) {
+                game_result = DEAD_PACMAN;
+                game_running = 0;
+                pthread_mutex_unlock(&trinco);
+                break;
+            }
+            // ==========================================================
+            
+            if (play->command == 'Q') {
+                game_result = QUIT_GAME;
+                game_running = 0;
+                pthread_mutex_unlock(&trinco);
+                break;
+            }
+            
+            if (play->command == 'G') {
+                if (backup_control == 0) {
+                    game_result = CREATE_BACKUP;
+                    game_running = 0;
+                }
+                pthread_mutex_unlock(&trinco);
+                break;
+            }
+        } else {
+            play = &pacman->moves[pacman->current_move % pacman->n_moves];
+        }
+        
+        int result = move_pacman(board, args->pacman_index, play);
+        
+        if (result == REACHED_PORTAL) {
+            game_result = NEXT_LEVEL;
+            game_running = 0;
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
+        
+        if (result == DEAD_PACMAN) {
+            game_result = DEAD_PACMAN;
+            game_running = 0;
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
+        
+        pthread_mutex_unlock(&trinco);
+        
+        if (board->tempo > 0) {
+            sleep_ms(board->tempo);
+        } else {
+            sleep_ms(10);
+        }
     }
     
+    return NULL;
+}
+
+// ========== THREAD DOS MONSTROS ==========
+void* ghost_thread_fn(void* arg) {
+    ghost_thread_args_t* args = (ghost_thread_args_t*)arg;
+    board_t* board = args->board;
+    ghost_t* ghost = &board->ghosts[args->ghost_index];
+    
+    while (game_running) {
+        pthread_mutex_lock(&trinco);
+        
+        if (!game_running) {
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
+        
+        command_t* cmd = &ghost->moves[ghost->current_move % ghost->n_moves];
+        move_ghost(board, args->ghost_index, cmd);
+        
+        if (!board->pacmans[0].alive) {
+            game_result = DEAD_PACMAN;
+            game_running = 0;
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
+        
+        pthread_mutex_unlock(&trinco);
+        
+        if (board->tempo > 0) {
+            sleep_ms(board->tempo);
+        } else {
+            sleep_ms(10);
+        }
+    }
+    
+    return NULL;
+}
+
+// ========== THREAD DE DESENHO (ÚNICA QUE USA NCURSES) ==========
+void* draw_thread_fn(void* arg) {
+    draw_thread_args_t* args = (draw_thread_args_t*)arg;
+    board_t* board = args->board;
+    
+    while (game_running) {
+        pthread_mutex_lock(&trinco);
+        draw_board(board, DRAW_MENU);
+        pthread_mutex_unlock(&trinco);
+        
+        refresh_screen();
+        
+        if (board->tempo > 0) {
+            sleep_ms(board->tempo);
+        } else {
+            sleep_ms(50);
+        }
+    }
+    
+    return NULL;
+}
+
+int play_board(board_t* game_board) {
+    // Resetar flags globais
+    game_running = 1;
+    game_result = CONTINUE_PLAY;
+    
+    // ========== CRIAR THREADS ==========
+    pthread_t pacman_tid;
+    pthread_t ghost_tids[MAX_GHOSTS];
+    pthread_t draw_tid;
+    
+    // Argumentos para as threads
+    pacman_thread_args_t pacman_args = {
+        .board = game_board,
+        .pacman_index = 0
+    };
+    
+    ghost_thread_args_t ghost_args[MAX_GHOSTS];
     for (int i = 0; i < game_board->n_ghosts; i++) {
-        ghost_t* ghost = &game_board->ghosts[i];
-        move_ghost(game_board, i, &ghost->moves[ghost->current_move % ghost->n_moves]);
+        ghost_args[i].board = game_board;
+        ghost_args[i].ghost_index = i;
     }
-
-    if (!game_board->pacmans[0].alive) {
-        return DEAD_PACMAN;
+    
+    draw_thread_args_t draw_args = {
+        .board = game_board
+    };
+    
+    // Criar thread do Pacman
+    if (pthread_create(&pacman_tid, NULL, pacman_thread_fn, &pacman_args) != 0) {
+        debug("Erro ao criar thread do Pacman\n");
+        return QUIT_GAME;
     }
-
-    return CONTINUE_PLAY;  
+    
+    // Criar threads dos monstros
+    for (int i = 0; i < game_board->n_ghosts; i++) {
+        if (pthread_create(&ghost_tids[i], NULL, ghost_thread_fn, &ghost_args[i]) != 0) {
+            debug("Erro ao criar thread do monstro %d\n", i);
+            game_running = 0;
+            break;
+        }
+    }
+    
+    // Criar thread de desenho
+    if (pthread_create(&draw_tid, NULL, draw_thread_fn, &draw_args) != 0) {
+        debug("Erro ao criar thread de desenho\n");
+        game_running = 0;
+    }
+    
+    // ========== ESPERAR PELAS THREADS (JOIN) ==========
+    pthread_join(pacman_tid, NULL);
+    
+    for (int i = 0; i < game_board->n_ghosts; i++) {
+        pthread_join(ghost_tids[i], NULL);
+    }
+    
+    pthread_join(draw_tid, NULL);
+    
+    // Desenho final
+    screen_refresh(game_board, DRAW_MENU);
+    
+    return game_result;
 }
 
 int main(int argc, char** argv) {
@@ -145,7 +341,7 @@ int main(int argc, char** argv) {
 
     char caminho[1024];
     struct dirent *entry;
-    int level_number = 1; // Adiciona contador de níveis
+    int level_number = 1;
 
     while (!end_game && (entry = readdir(directory)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
@@ -159,7 +355,6 @@ int main(int argc, char** argv) {
         parse_level_file_posix(caminho, levels_dir);
         parser_apply_to_board(&game_board);
         
-        // Define o nome do nível antes de load_level
         snprintf(game_board.level_name, sizeof(game_board.level_name), "Level %d", level_number);
         
         load_level(&game_board, accumulated_points);
@@ -174,7 +369,6 @@ int main(int argc, char** argv) {
             if (result == CREATE_BACKUP) {
                 backup_control = 1;
                 
-                // Loop infinito: cria filho, espera morrer, cria novo
                 while (true) {
                     pid_t pid = fork();
                     
@@ -184,15 +378,10 @@ int main(int argc, char** argv) {
                     }
                     
                     if (pid == 0) {
-                        // ===== PROCESSO FILHO: joga níveis até morrer/vencer todos/desistir =====
                         debug("[FILHO %d] Iniciando após checkpoint\n", getpid());
-                        
-                        // Filho continua o loop principal de níveis
-                        // (sai do bloco CREATE_BACKUP e volta ao loop normal)
-                        break; // sai do while(true) do fork, volta ao loop do nível
+                        break;
                     }
                     else {
-                        // ===== PROCESSO PAI: espera filho terminar =====
                         debug("[PAI %d] Esperando filho %d...\n", getpid(), pid);
                         int status;
                         waitpid(pid, &status, 0);
@@ -202,7 +391,6 @@ int main(int argc, char** argv) {
                             debug("[PAI %d] Filho terminou com código %d\n", getpid(), exit_code);
                             
                             if (exit_code == 2) {
-                                // Filho desistiu (Q) → terminar jogo
                                 debug("[PAI %d] Terminando jogo (filho desistiu)\n", getpid());
                                 screen_refresh(&game_board, DRAW_GAME_OVER);
                                 sleep_ms(game_board.tempo);
@@ -214,7 +402,6 @@ int main(int argc, char** argv) {
                             }
                             
                             if (exit_code == 3) {
-                                // Filho venceu TODOS os níveis (último portal)
                                 debug("[PAI %d] Filho venceu o jogo!\n", getpid());
                                 screen_refresh(&game_board, DRAW_WIN);
                                 sleep_ms(game_board.tempo);
@@ -225,16 +412,12 @@ int main(int argc, char** argv) {
                                 break;
                             }
                             
-                            // exit_code == 0: morreu
                             if (backup_used == 0) {
-                                // Primeira morte: restaurar checkpoint
-                                backup_used = 1;  // Marca que o backup já foi usado
+                                backup_used = 1;
                                 debug("[PAI %d] Primeira morte - Restaurando checkpoint (backup_used agora = 1)\n", getpid());
                                 draw_board(&game_board, DRAW_MENU);
                                 refresh_screen();
-                                // Volta ao início do while(true) → cria novo filho
                             } else {
-                                // Segunda morte: game over definitivo
                                 debug("[PAI %d] Segunda morte - Game Over (backup já foi usado)\n", getpid());
                                 screen_refresh(&game_board, DRAW_GAME_OVER);
                                 sleep_ms(game_board.tempo);
@@ -248,8 +431,6 @@ int main(int argc, char** argv) {
                     }
                 }
                 
-                // Se somos o filho, continua o jogo normalmente
-                // Se somos o pai e end_game=true, sai
                 if (end_game) break;
                 continue;
             }
@@ -261,20 +442,18 @@ int main(int argc, char** argv) {
                 accumulated_points = game_board.pacmans[0].points;
                 print_board(&game_board);
                 unload_level(&game_board);
-                level_number++; // Incrementa o número do nível
-                break; // próximo nível
+                level_number++;
+                break;
             }
 
             if (result == DEAD_PACMAN) {
                 if (backup_control == 1) {
-                    // Estamos no filho e morremos → voltar ao checkpoint
                     debug("[FILHO %d] Morreu, voltando ao checkpoint\n", getpid());
                     screen_refresh(&game_board, DRAW_GAME_OVER);
                     sleep_ms(game_board.tempo);
-                    _exit(0); // código 0 = morreu
+                    _exit(0);
                 }
                 
-                // Sem backup ativo → game over definitivo
                 screen_refresh(&game_board, DRAW_GAME_OVER);
                 sleep_ms(game_board.tempo);
                 accumulated_points = game_board.pacmans[0].points;
@@ -286,14 +465,12 @@ int main(int argc, char** argv) {
 
             if (result == QUIT_GAME) {
                 if (backup_control == 1) {
-                    // Filho desistiu
                     debug("[FILHO %d] Desistiu (Q)\n", getpid());
                     screen_refresh(&game_board, DRAW_GAME_OVER);
                     sleep_ms(game_board.tempo);
-                    _exit(2); // código 2 = desistiu
+                    _exit(2);
                 }
                 
-                // Sem backup → sair normalmente
                 screen_refresh(&game_board, DRAW_GAME_OVER);
                 sleep_ms(game_board.tempo);
                 accumulated_points = game_board.pacmans[0].points;
@@ -303,16 +480,13 @@ int main(int argc, char** argv) {
                 break;
             }
 
-            screen_refresh(&game_board, DRAW_MENU);
             accumulated_points = game_board.pacmans[0].points;
         }
     }
     
-    // Quando sai do loop: não há mais níveis
     if (backup_control == 1 && !end_game) {
-        // Filho completou todos os níveis
         debug("[FILHO %d] Completou todos os níveis!\n", getpid());
-        _exit(3); // código 3 = venceu o jogo
+        _exit(3);
     }
 
     closedir(directory);

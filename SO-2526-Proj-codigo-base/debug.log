@@ -1,57 +1,9 @@
 Pacman position invalid/not set or on wall, searching fallback
-KEY S
-REFRESH
-KEY D
-REFRESH
-KEY G
-PLAY_BOARD: RECEBI TECLA G (backup_control=0)
-[PAI 8286] Esperando filho 8290...
-[FILHO 8290] Iniciando após checkpoint
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-=== [8290] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-W          WWW
-W  M  P    WWW
-W            W
-W M          W
-WWWWWWWWWWWWWW
-==================
-Pacman position invalid/not set or on wall, searching fallback
-KEY D
-REFRESH
-KEY D
 Killing 0 pacman
 
-[FILHO 8290] Morreu, voltando ao checkpoint
 REFRESH
-[PAI 8286] Filho terminou com código 0
-[PAI 8286] Primeira morte - Restaurando checkpoint (backup_used agora = 1)
-[PAI 8286] Esperando filho 8291...
-[FILHO 8291] Iniciando após checkpoint
-KEY D
 REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-KEY D
-REFRESH
-=== [8291] LEVEL INFO ===
+=== [9034] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -61,36 +13,9 @@ Monster files (2):
 
 === BOARD ===
 WWWWWWWWWWWWWW
-W          WWW
-W  M  P    WWW
+WM         WWW
+W   M      WWW
 W            W
-W M          W
-WWWWWWWWWWWWWW
-==================
-Pacman position invalid/not set or on wall, searching fallback
-KEY D
-REFRESH
-KEY D
-Killing 0 pacman
-
-[FILHO 8291] Morreu, voltando ao checkpoint
-REFRESH
-[PAI 8286] Filho terminou com código 0
-[PAI 8286] Segunda morte - Game Over (backup já foi usado)
-REFRESH
-=== [8286] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-W  M       WWW
-W P        WWW
 W            W
-WM           W
 WWWWWWWWWWWWWW
 ==================
