@@ -1,21 +1,38 @@
-Pacman position invalid/not set or on wall, searching fallback
-Killing 0 pacman
-
 REFRESH
 REFRESH
-=== [9034] LEVEL INFO ===
+=== [7643] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
-Pacman file: 
+Pacman file: 1.p
 Monster files (2):
   - 1.m
   - 2.m
 
 === BOARD ===
 WWWWWWWWWWWWWW
-WM         WWW
-W   M      WWW
+W          WWW
+WM    P    WWW
 W            W
-W            W
+W   M        W
+WWWWWWWWWWWWWW
+==================
+Killing 0 pacman
+
+REFRESH
+REFRESH
+=== [7643] LEVEL INFO ===
+Dimensions: 6 x 14
+Tempo: 10
+Pacman file: 1.p
+Monster files (2):
+  - 1.m
+  - 2.m
+
+=== BOARD ===
+WWWWWWWWWWWWWW
+W    WWW  W  W
+W   M     W  W
+WM        W  W
+W         W  W
 WWWWWWWWWWWWWW
 ==================

@@ -24,32 +24,33 @@
 static int backup_control = 0;
 static int backup_used = 0;
 
-// ========== VARIÁVEIS GLOBAIS PARA THREADS ==========
+
 pthread_mutex_t trinco = PTHREAD_MUTEX_INITIALIZER;
 static int game_running = 1;
 static int game_result = CONTINUE_PLAY;
 
-// Leitura POSIX de um ficheiro e envio linha-a-linha para parse_line
 static void parse_level_file_posix(const char *path, const char *levels_dir) {
-    int fd = open(path, O_RDONLY);
+
+    int fd = open(path, O_RDONLY);      //abre o ficheiro em Read Only
+
     if (fd < 0) return;
 
     char buf[4096];
     char line[MAX_SIZE_COMMAND];
-    size_t line_len = 0;
+    size_t line_len = 0;        //guarda o tamanho da linha lida
 
-    ssize_t nread;
+    ssize_t nread;              //número de bytes lidos
     parser_reset();
 
     while ((nread = read(fd, buf, sizeof(buf))) > 0) {
         for (ssize_t i = 0; i < nread; i++) {
             char c = buf[i];
             if (c == '\r') continue;
-            if (c == '\n') {
+            if (c == '\n') {        //verifica se é nova linha, se for o caso, termina a string e chama o parser
                 line[line_len] = '\0';
                 parse_line(line, levels_dir);
                 line_len = 0;
-            } else {
+            } else {                //senão, adiciona o caracter ao buffer da linha
                 if (line_len + 1 < sizeof(line)) {
                     line[line_len++] = c;
                 }
@@ -87,7 +88,6 @@ typedef struct {
     board_t* board;
 } draw_thread_args_t;
 
-// ========== THREAD DO PACMAN ==========
 void* pacman_thread_fn(void* arg) {
     pacman_thread_args_t* args = (pacman_thread_args_t*)arg;
     board_t* board = args->board;
@@ -103,14 +103,12 @@ void* pacman_thread_fn(void* arg) {
             break;
         }
         
-        // ========== ADICIONAR VERIFICAÇÃO AQUI ==========
         if (!pacman->alive) {
             game_result = DEAD_PACMAN;
             game_running = 0;
             pthread_mutex_unlock(&trinco);
             break;
         }
-        // ================================================
         
         // Se Pacman é controlado pelo utilizador
         if (pacman->n_moves == 0) {
@@ -120,7 +118,6 @@ void* pacman_thread_fn(void* arg) {
             c.command = get_input();
             
             if (c.command == '\0') {
-                // ========== VERIFICAR NOVAMENTE ANTES DE CONTINUAR ==========
                 pthread_mutex_lock(&trinco);
                 if (!pacman->alive) {
                     game_result = DEAD_PACMAN;
@@ -129,7 +126,6 @@ void* pacman_thread_fn(void* arg) {
                     break;
                 }
                 pthread_mutex_unlock(&trinco);
-                // ============================================================
                 
                 sleep_ms(10);
                 continue;
@@ -141,14 +137,12 @@ void* pacman_thread_fn(void* arg) {
             
             pthread_mutex_lock(&trinco);
             
-            // ========== VERIFICAR ANTES DE PROCESSAR COMANDO ==========
             if (!pacman->alive) {
                 game_result = DEAD_PACMAN;
                 game_running = 0;
                 pthread_mutex_unlock(&trinco);
                 break;
             }
-            // ==========================================================
             
             if (play->command == 'Q') {
                 game_result = QUIT_GAME;
@@ -197,7 +191,6 @@ void* pacman_thread_fn(void* arg) {
     return NULL;
 }
 
-// ========== THREAD DOS MONSTROS ==========
 void* ghost_thread_fn(void* arg) {
     ghost_thread_args_t* args = (ghost_thread_args_t*)arg;
     board_t* board = args->board;
@@ -233,7 +226,6 @@ void* ghost_thread_fn(void* arg) {
     return NULL;
 }
 
-// ========== THREAD DE DESENHO (ÚNICA QUE USA NCURSES) ==========
 void* draw_thread_fn(void* arg) {
     draw_thread_args_t* args = (draw_thread_args_t*)arg;
     board_t* board = args->board;
@@ -260,7 +252,6 @@ int play_board(board_t* game_board) {
     game_running = 1;
     game_result = CONTINUE_PLAY;
     
-    // ========== CRIAR THREADS ==========
     pthread_t pacman_tid;
     pthread_t ghost_tids[MAX_GHOSTS];
     pthread_t draw_tid;
@@ -302,7 +293,6 @@ int play_board(board_t* game_board) {
         game_running = 0;
     }
     
-    // ========== ESPERAR PELAS THREADS (JOIN) ==========
     pthread_join(pacman_tid, NULL);
     
     for (int i = 0; i < game_board->n_ghosts; i++) {
@@ -318,12 +308,13 @@ int play_board(board_t* game_board) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        dprintf(STDOUT_FILENO, "Usage: %s <level_directory>\n", argv[0]);
+
+    if (argc != 2) {        //argc = numero de argumentos passados; se receber mais argumentos do que pacman e levels dá erro
         return 1;
     }
-    const char *levels_dir = argv[1];
-    srand((unsigned int)time(NULL));
+
+    const char *levels_dir = argv[1];       //guarda a diretoria dos levels em levels_dir
+    srand((unsigned int)time(NULL));        //gerador de numeros aleatorios
 
     open_debug_file("debug.log");
     terminal_init();
@@ -331,15 +322,14 @@ int main(int argc, char** argv) {
     int accumulated_points = 0;
     bool end_game = false;
     board_t game_board;
-    memset(&game_board, 0, sizeof(game_board));
-
+    memset(&game_board, 0, sizeof(game_board));     //incializa a estrutura do board a 0
     DIR *directory = opendir(levels_dir);
+
     if (directory == NULL){
-        dprintf(STDOUT_FILENO, "Erro ao abrir a diretoria levels\n");
         return 1;
     }
 
-    char caminho[1024];
+    char caminho[1024];     //caminho ou buffer para guardar o path completo do level com espaço de 1024 para evitar overflow
     struct dirent *entry;
     int level_number = 1;
 
@@ -347,10 +337,10 @@ int main(int argc, char** argv) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
             continue;
 
-        if (!strstr(entry->d_name, ".lvl"))
+        if (!strstr(entry->d_name, ".lvl"))         //se o ficheiro nao for .lvl 
             continue;
 
-        snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);
+        snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);     //cria o path completo do level
 
         parse_level_file_posix(caminho, levels_dir);
         parser_apply_to_board(&game_board);
@@ -365,7 +355,6 @@ int main(int argc, char** argv) {
         while (true) {
             int result = play_board(&game_board);
 
-            /* ======== CRIAR CHECKPOINT (TECLA G) ======== */
             if (result == CREATE_BACKUP) {
                 backup_control = 1;
                 

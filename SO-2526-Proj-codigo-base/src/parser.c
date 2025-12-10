@@ -87,40 +87,8 @@ void parser_reset(void) {
     g_map_rows = 0;
 }
 
-// --- leitura por fd ---
-static void process_fd_lines_posix(int fd, void (*process_line)(int idx, char *line), int idx) {
-    if (fd < 0 || !process_line) return;
-
-    char buf[4096];
-    char line[512];
-    size_t line_len = 0;
-
-    ssize_t nread;
-    while ((nread = read(fd, buf, sizeof(buf))) > 0) {
-        for (ssize_t i = 0; i < nread; i++) {
-            char c = buf[i];
-            if (c == '\r') continue; // ignora CR
-            if (c == '\n') {
-                line[line_len] = '\0';
-                process_line(idx, line);
-                line_len = 0;
-            } else {
-                if (line_len + 1 < sizeof(line)) {
-                    line[line_len++] = c;
-                }
-            }
-        }
-    }
-    // última linha sem \n
-    if (line_len > 0) {
-        line[line_len] = '\0';
-        process_line(idx, line);
-    }
-}
-
-// Parser de linha do ficheiro .p (PAC)
-static void parse_pac_line_cb(int idx_unused, char *line) {
-    (void)idx_unused;
+static void parse_pac_line_cb(char *line) {
+    
     if (!line || line[0] == '\0') return;
     if (line[0] == '#') return;
 
@@ -163,7 +131,6 @@ static void parse_pac_line_cb(int idx_unused, char *line) {
     }
 }
 
-// Parser de linha do ficheiro .m (MON): PASSO, POS e comandos
 static void parse_mon_line_cb(int idx, char *line) {
     if (idx < 0 || idx >= MAX_GHOSTS || !line || line[0] == '\0') return;
     if (line[0] == '#') return;
@@ -208,7 +175,6 @@ static void parse_mon_line_cb(int idx, char *line) {
     }
 }
 
-// Lê levels/<fname> e processa .p via POSIX (openat)
 static void read_pac_file(const char *levels_dir, const char *fname) {
     if (!fname || !fname[0]) return;
     strncpy(g_pac_file, fname, sizeof(g_pac_file)-1);
@@ -216,20 +182,45 @@ static void read_pac_file(const char *levels_dir, const char *fname) {
 
     int dfd = -1;
     if (levels_dir && levels_dir[0] != '\0')
-        dfd = open(levels_dir, O_RDONLY );
+        dfd = open(levels_dir, O_RDONLY);
     else
-        dfd = open(".", O_RDONLY );
+        dfd = open(".", O_RDONLY);
     if (dfd < 0) return;
 
     int fd = openat(dfd, fname, O_RDONLY);
     close(dfd);
     if (fd < 0) return;
 
-    process_fd_lines_posix(fd, parse_pac_line_cb, -1);
+    char buf[4096];
+    char line[512];
+    size_t line_len = 0;
+    ssize_t nread;
+    
+    while ((nread = read(fd, buf, sizeof(buf))) > 0) {
+        for (ssize_t i = 0; i < nread; i++) {
+            char c = buf[i];
+            if (c == '\r') continue;
+            if (c == '\n') {
+                line[line_len] = '\0';
+                parse_pac_line_cb(line);  // processar a linha
+                line_len = 0;
+            } else {
+                if (line_len + 1 < sizeof(line)) {
+                    line[line_len++] = c;
+                }
+            }
+        }
+    }
+    
+    // última linha sem \n
+    if (line_len > 0) {
+        line[line_len] = '\0';
+        parse_pac_line_cb(line);
+    }
+
     close(fd);
 }
 
-// Lê levels/<fname> e processa .m via POSIX (openat)
 static void read_mon_file(const char *levels_dir, const char *fname, int idx) {
     if (!fname || !fname[0] || idx < 0 || idx >= MAX_GHOSTS) return;
 
@@ -238,36 +229,70 @@ static void read_mon_file(const char *levels_dir, const char *fname, int idx) {
 
     int dfd = -1;
     if (levels_dir && levels_dir[0] != '\0')
-        dfd = open(levels_dir, O_RDONLY );
+        dfd = open(levels_dir, O_RDONLY);
     else
-        dfd = open(".", O_RDONLY );
+        dfd = open(".", O_RDONLY);
     if (dfd < 0) return;
 
     int fd = openat(dfd, fname, O_RDONLY);
     close(dfd);
     if (fd < 0) return;
 
-    process_fd_lines_posix(fd, parse_mon_line_cb, idx);
+    char buf[4096];
+    char line[512];
+    size_t line_len = 0;
+    ssize_t nread;
+    
+    while ((nread = read(fd, buf, sizeof(buf))) > 0) {
+        for (ssize_t i = 0; i < nread; i++) {
+            char c = buf[i];
+            if (c == '\r') continue;
+            if (c == '\n') {
+                line[line_len] = '\0';
+                parse_mon_line_cb(idx, line);  // processar a linha do monstro idx
+                line_len = 0;
+            } else {
+                if (line_len + 1 < sizeof(line)) {
+                    line[line_len++] = c;
+                }
+            }
+        }
+    }
+    
+    // última linha sem \n
+    if (line_len > 0) {
+        line[line_len] = '\0';
+        parse_mon_line_cb(idx, line);
+    }
+
     close(fd);
 }
 
 void parse_line(char *buffer, const char *levels_dir) {
-    if (!buffer) return;
-    size_t n = strlen(buffer);
-    if (n > 0 && (buffer[n-1] == '\n' || buffer[n-1] == '\r')) buffer[n-1] = '\0';
-    if (buffer[0] == '#' || buffer[0] == '\0') return;
 
-    // Copiar linha original antes de tokenizar
+    if (!buffer) return;
+
+    size_t n = strlen(buffer);      //calcula o tamanho da linha do buffer
+
+    if (n > 0 && (buffer[n-1] == '\n' || buffer[n-1] == '\r')){     //remove o \n ou \r do final da linha alterando por \0
+        buffer[n-1] = '\0';
+    }
+    if (buffer[0] == '#' || buffer[0] == '\0') return;  //ignorar comentários e linhas vazias
+
     char original[512];
     size_t copy_len = strlen(buffer);
-    if (copy_len >= sizeof(original)) copy_len = sizeof(original) - 1;
+
+    if (copy_len >= sizeof(original)){
+        copy_len = sizeof(original) - 1;
+    }
+
     memcpy(original, buffer, copy_len);
     original[copy_len] = '\0';
 
     // Se começar por x/X, o/O, 0, @ é linha de mapa
     if (is_map_start(original[0])) {
         if (g_map_rows < MAX_MAP_LINES) {
-            g_map_lines[g_map_rows] = str_dup(original);
+            g_map_lines[g_map_rows] = str_dup(original);        //guarda no array de linhas lidas do mapa na posiçao g_map_rows 
             if (g_map_lines[g_map_rows]) g_map_rows++;
         }
         return;
@@ -278,32 +303,32 @@ void parse_line(char *buffer, const char *levels_dir) {
 
     if (strcmp(token, "DIM") == 0) {
         token = strtok(NULL, " \t\n");
-        if (token) g_rows = atoi(token);
+        if (token) g_rows = atoi(token);        //guarda o numero de linhas
         token = strtok(NULL, " \t\n");
-        if (token) g_cols = atoi(token);
-        return;
+        if (token) g_cols = atoi(token);        //guarda o numero de colunas
+        return;                                 //atoi converte string para inteiro
     }
 
     if (strcmp(token, "TEMPO") == 0) {
         token = strtok(NULL, " \t\n");
-        if (token) g_tempo = atoi(token);
-        return;
+        if (token) g_tempo = atoi(token);        //guarda o tempo
+        return;                                 //atoi converte string para inteiro
     }
 
     if (strcmp(token, "PAC") == 0) {
-        g_pac_seen = 1;
         char *fname = strtok(NULL, " \t\n");
-        if (fname) read_pac_file(levels_dir, fname);
+        if (fname){
+            g_pac_seen = 1;
+            read_pac_file(levels_dir, fname);
+        }
         return;
     }
 
     if (strcmp(token, "MON") == 0) {
         g_mon_count = 0;
 
-        /* 1º: ler TODOS os nomes da linha MON usando strtok */
         char *fname = strtok(NULL, " \t\n");
         while (fname && g_mon_count < MAX_GHOSTS) {
-            /* guardar o nome numa cópia interna */
             strncpy(g_mon_file[g_mon_count], fname, sizeof(g_mon_file[g_mon_count]) - 1);
             g_mon_file[g_mon_count][sizeof(g_mon_file[g_mon_count]) - 1] = '\0';
             g_mon_nmoves[g_mon_count] = 0;
@@ -315,7 +340,6 @@ void parse_line(char *buffer, const char *levels_dir) {
             fname = strtok(NULL, " \t\n");
         }
 
-        /* 2º: só agora, depois do strtok acabar, abrimos e lemos os .m */
         for (int i = 0; i < g_mon_count; i++) {
             read_mon_file(levels_dir, g_mon_file[i], i);
         }
@@ -353,7 +377,13 @@ void parser_apply_to_board(board_t *board) {
 
     // Aplicar mapa lido: x->W, o/0->dot, @->portal
     if (board->board && g_map_rows > 0) {
-        int rows_to_copy = (g_map_rows < board->height) ? g_map_rows : board->height;
+        
+        int rows_to_copy;
+        if (g_map_rows < board->height) {
+            rows_to_copy = g_map_rows;
+        } else {
+            rows_to_copy = board->height;
+        }
         for (int y = 0; y < rows_to_copy; y++) {
             const char* line = g_map_lines[y] ? g_map_lines[y] : "";
             size_t len = strlen(line);
