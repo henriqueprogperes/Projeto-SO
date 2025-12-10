@@ -155,9 +155,10 @@ void* pacman_thread_fn(void* arg) {
                 if (backup_control == 0) {
                     game_result = CREATE_BACKUP;
                     game_running = 0;
+                    pthread_mutex_unlock(&trinco);
+                    break;
                 }
-                pthread_mutex_unlock(&trinco);
-                break;
+                
             }
         } else {
             play = &pacman->moves[pacman->current_move % pacman->n_moves];
@@ -408,6 +409,7 @@ int main(int argc, char** argv) {
                                 draw_board(&game_board, DRAW_MENU);
                                 refresh_screen();
                                 backup_control = 0; 
+                                break;
                             } else {
                                 debug("[PAI %d] Segunda morte - Game Over (backup já foi usado)\n", getpid());
                                 screen_refresh(&game_board, DRAW_GAME_OVER);
@@ -428,14 +430,21 @@ int main(int argc, char** argv) {
 
             /* ======== JOGO SEM CHECKPOINT ======== */
             if (result == NEXT_LEVEL) {
-                screen_refresh(&game_board, DRAW_WIN);
-                sleep_ms(game_board.tempo);
-                accumulated_points = game_board.pacmans[0].points;
-                print_board(&game_board);
-                unload_level(&game_board);
-                level_number++;
-                break;
-            }
+            // if (backup_control == 1) {
+            //     debug("[FILHO %d] Venceu o nível!\n", getpid());
+            //     screen_refresh(&game_board, DRAW_WIN);
+            //     sleep_ms(game_board.tempo);
+            //     _exit(3);
+            // }
+            
+            screen_refresh(&game_board, DRAW_WIN);
+            sleep_ms(game_board.tempo);
+            accumulated_points = game_board.pacmans[0].points;
+            print_board(&game_board);
+            unload_level(&game_board);
+            level_number++;
+            break;
+        }
 
             if (result == DEAD_PACMAN) {
                 if (backup_control == 1) {
@@ -479,8 +488,9 @@ int main(int argc, char** argv) {
         debug("[FILHO %d] Completou todos os níveis!\n", getpid());
         _exit(3);
     }
-
+    
     closedir(directory);
+    sleep_ms(1000);  // 1 segundo
     terminal_cleanup();
     close_debug_file();
 

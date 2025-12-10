@@ -1,162 +1,20 @@
 Pacman position invalid/not set or on wall, searching fallback
-REFRESH
-[PAI 5015] Esperando filho 5025...
-[FILHO 5025] Iniciando após checkpoint
 Killing 0 pacman
 
 REFRESH
-[FILHO 5025] Morreu, voltando ao checkpoint
 REFRESH
-[PAI 5015] Filho terminou com código 0
-[PAI 5015] Primeira morte - Restaurando checkpoint (backup_used agora = 1)
-[PAI 5015] Esperando filho 5030...
-[FILHO 5030] Iniciando após checkpoint
-REFRESH
-[PAI 5030] Esperando filho 5035...
-[FILHO 5035] Iniciando após checkpoint
-Killing 0 pacman
-
-REFRESH
-[FILHO 5035] Morreu, voltando ao checkpoint
-REFRESH
-[PAI 5030] Filho terminou com código 0
-[PAI 5030] Primeira morte - Restaurando checkpoint (backup_used agora = 1)
-[PAI 5030] Esperando filho 5044...
-[FILHO 5044] Iniciando após checkpoint
-REFRESH
-[PAI 5044] Esperando filho 5053...
-[FILHO 5053] Iniciando após checkpoint
-Killing 0 pacman
-
-REFRESH
-[FILHO 5053] Morreu, voltando ao checkpoint
-REFRESH
-[PAI 5044] Filho terminou com código 0
-[PAI 5044] Primeira morte - Restaurando checkpoint (backup_used agora = 1)
-[PAI 5044] Esperando filho 5058...
-[FILHO 5058] Iniciando após checkpoint
-REFRESH
-REFRESH
-=== [5058] LEVEL INFO ===
+=== [8360] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
-Monster files (2):
+Monster files (1):
   - 1.m
-  - 2.m
 
 === BOARD ===
 WWWWWWWWWWWWWW
 W          WWW
-W M   P    WWW
-W     M      W
-W            W
-WWWWWWWWWWWWWW
-==================
-Pacman position invalid/not set or on wall, searching fallback
-REFRESH
-[PAI 5058] Esperando filho 5085...
-[FILHO 5085] Iniciando após checkpoint
-Killing 0 pacman
-
-REFRESH
-[FILHO 5085] Morreu, voltando ao checkpoint
-REFRESH
-[PAI 5058] Filho terminou com código 0
-[PAI 5058] Primeira morte - Restaurando checkpoint (backup_used agora = 1)
-[PAI 5058] Esperando filho 5090...
-[FILHO 5090] Iniciando após checkpoint
-REFRESH
-REFRESH
-=== [5090] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-WM   WWW  W  W
-W         W  W
-W     P   W  W
-W   M     W  W
-WWWWWWWWWWWWWW
-==================
-[PAI 5058] Filho terminou com código 0
-[PAI 5058] Segunda morte - Game Over (backup já foi usado)
-REFRESH
-=== [5058] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-WP   WWW  W  W
-W M M     W  W
-W         W  W
-W         W  W
-WWWWWWWWWWWWWW
-==================
-[PAI 5044] Filho terminou com código 0
-[PAI 5044] Segunda morte - Game Over (backup já foi usado)
-REFRESH
-=== [5044] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-W         PWWW
-WM  M      WWW
+WM         WWW
 W            W
 W            W
-WWWWWWWWWWWWWW
-==================
-[PAI 5030] Filho terminou com código 0
-[PAI 5030] Segunda morte - Game Over (backup já foi usado)
-REFRESH
-=== [5030] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-W P M      WWW
-W          WWW
-W            W
-W M          W
-WWWWWWWWWWWWWW
-==================
-[PAI 5015] Filho terminou com código 0
-[PAI 5015] Segunda morte - Game Over (backup já foi usado)
-REFRESH
-=== [5015] LEVEL INFO ===
-Dimensions: 6 x 14
-Tempo: 10
-Pacman file: 
-Monster files (2):
-  - 1.m
-  - 2.m
-
-=== BOARD ===
-WWWWWWWWWWWWWW
-W P        WWW
-W          WWW
-W  M         W
-WM           W
 WWWWWWWWWWWWWW
 ==================
