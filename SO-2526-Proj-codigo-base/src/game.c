@@ -357,6 +357,7 @@ int main(int argc, char** argv) {
 
             if (result == CREATE_BACKUP) {
                 backup_control = 1;
+                backup_used = 0;
                 
                 while (true) {
                     pid_t pid = fork();
@@ -406,6 +407,7 @@ int main(int argc, char** argv) {
                                 debug("[PAI %d] Primeira morte - Restaurando checkpoint (backup_used agora = 1)\n", getpid());
                                 draw_board(&game_board, DRAW_MENU);
                                 refresh_screen();
+                                backup_control = 0; 
                             } else {
                                 debug("[PAI %d] Segunda morte - Game Over (backup já foi usado)\n", getpid());
                                 screen_refresh(&game_board, DRAW_GAME_OVER);
