@@ -122,7 +122,7 @@ static void parse_pac_line_cb(char *line) {
     }
     if (strlen(tok) == 1) {
         char cmd = tok[0];
-        if ((cmd == 'A' || cmd == 'D' || cmd == 'W' || cmd == 'S' || cmd == 'R' || cmd == 'C' || cmd == 'G') && g_pac_nmoves < MAX_MOVES) {
+        if ((cmd == 'A' || cmd == 'D' || cmd == 'W' || cmd == 'S' || cmd == 'R' || cmd == 'C' || cmd == 'G') && g_pac_nmoves < MAX_MOVES) {         //ATENÇAO
             g_pac_moves[g_pac_nmoves].command = cmd;
             g_pac_moves[g_pac_nmoves].turns = 1;
             g_pac_moves[g_pac_nmoves].turns_left = 1;

@@ -89,7 +89,7 @@ typedef struct {
 } draw_thread_args_t;
 
 void* pacman_thread_fn(void* arg) {
-    pacman_thread_args_t* args = (pacman_thread_args_t*)arg;
+    pacman_thread_args_t* args = (pacman_thread_args_t*)arg;        //cast do argumento para a struct de argumentos
     board_t* board = args->board;
     pacman_t* pacman = &board->pacmans[args->pacman_index];
     
@@ -428,15 +428,8 @@ int main(int argc, char** argv) {
                 continue;
             }
 
-            /* ======== JOGO SEM CHECKPOINT ======== */
-            if (result == NEXT_LEVEL) {
-            // if (backup_control == 1) {
-            //     debug("[FILHO %d] Venceu o nível!\n", getpid());
-            //     screen_refresh(&game_board, DRAW_WIN);
-            //     sleep_ms(game_board.tempo);
-            //     _exit(3);
-            // }
-            
+    
+            if (result == NEXT_LEVEL) {           
             screen_refresh(&game_board, DRAW_WIN);
             sleep_ms(game_board.tempo);
             accumulated_points = game_board.pacmans[0].points;

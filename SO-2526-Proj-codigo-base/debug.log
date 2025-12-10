@@ -1,9 +1,19 @@
 Pacman position invalid/not set or on wall, searching fallback
+REFRESH
+[PAI 9097] Esperando filho 9118...
+[FILHO 9118] Iniciando após checkpoint
+Killing 0 pacman
+
+REFRESH
+[FILHO 9118] Morreu, voltando ao checkpoint
+REFRESH
+[PAI 9097] Filho terminou com código 0
+[PAI 9097] Primeira morte - Restaurando checkpoint (backup_used agora = 1)
 Killing 0 pacman
 
 REFRESH
 REFRESH
-=== [8360] LEVEL INFO ===
+=== [9097] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -13,8 +23,8 @@ Monster files (1):
 === BOARD ===
 WWWWWWWWWWWWWW
 W          WWW
-WM         WWW
-W            W
+W          WWW
+W  M         W
 W            W
 WWWWWWWWWWWWWW
 ==================
