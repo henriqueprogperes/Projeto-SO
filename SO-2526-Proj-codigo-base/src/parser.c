@@ -35,11 +35,13 @@ static char g_mon_file[MAX_GHOSTS][MAX_FILENAME];
 static char* g_map_lines[MAX_MAP_LINES];
 static int g_map_rows = 0;
 
+// Deteta se uma linha pertence ao mapa pelo primeiro caractere
 // Detetar linha de mapa pelo primeiro char
 static int is_map_start(char c) {
     return (c == 'x' || c == 'X' || c == 'o' || c == 'O' || c == '0' || c == '@');
 }
 
+// Duplica uma string
 static char* str_dup(const char* s) {
     if (!s) return NULL;
     size_t n = strlen(s) + 1;
@@ -48,6 +50,7 @@ static char* str_dup(const char* s) {
     return p;
 }
 
+// Reinicia o estado do parser
 void parser_reset(void) {
     g_rows = 0;
     g_cols = 0;
@@ -87,6 +90,7 @@ void parser_reset(void) {
     g_map_rows = 0;
 }
 
+// Processa uma linha do ficheiro .p (Pacman)
 static void parse_pac_line_cb(char *line) {
     
     if (!line || line[0] == '\0') return;
@@ -131,6 +135,7 @@ static void parse_pac_line_cb(char *line) {
     }
 }
 
+// Processa uma linha do ficheiro .m (Monstro)
 static void parse_mon_line_cb(int idx, char *line) {
     if (idx < 0 || idx >= MAX_GHOSTS || !line || line[0] == '\0') return;
     if (line[0] == '#') return;
@@ -175,6 +180,7 @@ static void parse_mon_line_cb(int idx, char *line) {
     }
 }
 
+// Lê e processa ficheiro .p do Pacman
 static void read_pac_file(const char *levels_dir, const char *fname) {
     if (!fname || !fname[0]) return;
     strncpy(g_pac_file, fname, sizeof(g_pac_file)-1);
@@ -221,6 +227,7 @@ static void read_pac_file(const char *levels_dir, const char *fname) {
     close(fd);
 }
 
+// Lê e processa ficheiro .m de um monstro
 static void read_mon_file(const char *levels_dir, const char *fname, int idx) {
     if (!fname || !fname[0] || idx < 0 || idx >= MAX_GHOSTS) return;
 
@@ -268,6 +275,7 @@ static void read_mon_file(const char *levels_dir, const char *fname, int idx) {
     close(fd);
 }
 
+// Processa uma linha do ficheiro .lvl
 void parse_line(char *buffer, const char *levels_dir) {
 
     if (!buffer) return;
@@ -289,6 +297,7 @@ void parse_line(char *buffer, const char *levels_dir) {
     memcpy(original, buffer, copy_len);
     original[copy_len] = '\0';
 
+    // Verifica se é linha de mapa
     // Se começar por x/X, o/O, 0, @ é linha de mapa
     if (is_map_start(original[0])) {
         if (g_map_rows < MAX_MAP_LINES) {
@@ -298,9 +307,11 @@ void parse_line(char *buffer, const char *levels_dir) {
         return;
     }
 
+    // Tokeniza e processa comandos do ficheiro .lvl
     char *token = strtok(buffer, " \t\n");
     if (!token) return;
 
+    // Processa dimensões do tabuleiro
     if (strcmp(token, "DIM") == 0) {
         token = strtok(NULL, " \t\n");
         if (token) g_rows = atoi(token);        //guarda o numero de linhas
@@ -309,12 +320,14 @@ void parse_line(char *buffer, const char *levels_dir) {
         return;                                 //atoi converte string para inteiro
     }
 
+    // Processa tempo do jogo
     if (strcmp(token, "TEMPO") == 0) {
         token = strtok(NULL, " \t\n");
         if (token) g_tempo = atoi(token);        //guarda o tempo
         return;                                 //atoi converte string para inteiro
     }
 
+    // Processa ficheiro do Pacman
     if (strcmp(token, "PAC") == 0) {
         char *fname = strtok(NULL, " \t\n");
         if (fname){
@@ -324,6 +337,7 @@ void parse_line(char *buffer, const char *levels_dir) {
         return;
     }
 
+    // Processa ficheiros dos monstros
     if (strcmp(token, "MON") == 0) {
         g_mon_count = 0;
 
@@ -349,9 +363,11 @@ void parse_line(char *buffer, const char *levels_dir) {
 
 
 
+    // Linhas desconhecidas são ignoradas
     // outras linhas são ignoradas
 }
 
+// Aplica dados processados ao tabuleiro
 void parser_apply_to_board(board_t *board) {
     if (!board) return;
 
@@ -359,6 +375,7 @@ void parser_apply_to_board(board_t *board) {
     if (g_cols > 0) board->width  = g_cols;
     if (g_tempo > 0) board->tempo = g_tempo;
 
+    // Aloca memória para o tabuleiro se necessário
     if (board->width > 0 && board->height > 0 && board->board == NULL) {
         board->board = calloc(board->width * board->height, sizeof(*board->board));
     }
@@ -375,6 +392,7 @@ void parser_apply_to_board(board_t *board) {
         }
     }
 
+    // Aplica mapa lido ao tabuleiro: x->W, o/0->dot, @->portal
     // Aplicar mapa lido: x->W, o/0->dot, @->portal
     if (board->board && g_map_rows > 0) {
         
@@ -418,6 +436,7 @@ void parser_apply_to_board(board_t *board) {
         }
     }
 
+    // Configura Pacman
     // Pacman
     if (board->n_pacmans <= 0) board->n_pacmans = 1;
     if (board->pacmans == NULL) {
@@ -425,12 +444,14 @@ void parser_apply_to_board(board_t *board) {
     }
     pacman_t *p = &board->pacmans[0];
 
+    // Se não houver ficheiro .p, Pacman é controlado pelo utilizador
     if (!g_pac_seen) {
         p->n_moves = 0;        // utilizador controla
         p->current_move = 0;
         p->waiting = 0;
         p->passo = 0;
     } else {
+        // Carrega dados do ficheiro .p
         p->passo = g_pac_passo;
         p->waiting = g_pac_passo;
         if (g_pac_pos_x >= 0 && g_pac_pos_y >= 0) {
@@ -446,6 +467,7 @@ void parser_apply_to_board(board_t *board) {
         board->pacman_file[sizeof(board->pacman_file)-1] = '\0';
     }
 
+    // Configura monstros
     // Monstros
     if (g_mon_count > 0) {
         board->n_ghosts = g_mon_count;

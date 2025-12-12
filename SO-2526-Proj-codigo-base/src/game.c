@@ -21,10 +21,11 @@
 #define CREATE_BACKUP 4
 #define MAX_SIZE_COMMAND 256
 
+// Controlo do sistema de backup
 static int backup_control = 0;
 static int backup_used = 0;
 
-
+// Sincronização entre threads
 pthread_mutex_t trinco = PTHREAD_MUTEX_INITIALIZER;
 static int game_running = 1;
 static int game_result = CONTINUE_PLAY;
@@ -66,6 +67,7 @@ static void parse_level_file_posix(const char *path, const char *levels_dir) {
     close(fd);
 }
 
+// Desenha e atualiza o ecrã com delay conforme tempo do nível
 void screen_refresh(board_t * game_board, int mode) {
     draw_board(game_board, mode);
     refresh_screen();
@@ -87,6 +89,7 @@ typedef struct {
     board_t* board;
 } draw_thread_args_t;
 
+// Thread que controla o movimento do Pacman
 void* pacman_thread_fn(void* arg) {
     pacman_thread_args_t* args = (pacman_thread_args_t*)arg;        //cast do argumento para a struct de argumentos
     board_t* board = args->board;
@@ -95,6 +98,7 @@ void* pacman_thread_fn(void* arg) {
     while (game_running) {
         command_t* play;
         
+        // Região crítica - protegida por mutex
         pthread_mutex_lock(&trinco);
         
         if (!game_running) {
@@ -102,6 +106,7 @@ void* pacman_thread_fn(void* arg) {
             break;
         }
         
+        // Verifica se Pacman morreu
         if (!pacman->alive) {
             game_result = DEAD_PACMAN;
             game_running = 0;
@@ -113,9 +118,11 @@ void* pacman_thread_fn(void* arg) {
         if (pacman->n_moves == 0) {
             pthread_mutex_unlock(&trinco);
             
+            // Lê input do utilizador
             command_t c;
             c.command = get_input();
             
+            // Sem input válido, continua a esperar
             if (c.command == '\0') {
                 pthread_mutex_lock(&trinco);
                 if (!pacman->alive) {
@@ -143,6 +150,7 @@ void* pacman_thread_fn(void* arg) {
                 break;
             }
             
+            // Comando Q para sair do jogo
             if (play->command == 'Q') {
                 game_result = QUIT_GAME;
                 game_running = 0;
@@ -150,6 +158,7 @@ void* pacman_thread_fn(void* arg) {
                 break;
             }
             
+            // Comando G para criar backup
             if (play->command == 'G') {
                 if (backup_control == 0) {
                     game_result = CREATE_BACKUP;
@@ -160,11 +169,14 @@ void* pacman_thread_fn(void* arg) {
                 
             }
         } else {
+            // Pacman automático - segue movimentos pré-definidos
             play = &pacman->moves[pacman->current_move % pacman->n_moves];
         }
         
+        // Executa movimento do Pacman
         int result = move_pacman(board, args->pacman_index, play);
         
+        // Verifica resultado do movimento
         if (result == REACHED_PORTAL) {
             game_result = NEXT_LEVEL;
             game_running = 0;
@@ -191,12 +203,14 @@ void* pacman_thread_fn(void* arg) {
     return NULL;
 }
 
+// Thread que controla o movimento dos fantasmas
 void* ghost_thread_fn(void* arg) {
     ghost_thread_args_t* args = (ghost_thread_args_t*)arg;
     board_t* board = args->board;
     ghost_t* ghost = &board->ghosts[args->ghost_index];
     
     while (game_running) {
+        // Região crítica - protegida por mutex
         pthread_mutex_lock(&trinco);
         
         if (!game_running) {
@@ -204,9 +218,11 @@ void* ghost_thread_fn(void* arg) {
             break;
         }
         
+        // Executa movimento do fantasma
         command_t* cmd = &ghost->moves[ghost->current_move % ghost->n_moves];
         move_ghost(board, args->ghost_index, cmd);
         
+        // Verifica se Pacman morreu
         if (!board->pacmans[0].alive) {
             game_result = DEAD_PACMAN;
             game_running = 0;
@@ -226,11 +242,13 @@ void* ghost_thread_fn(void* arg) {
     return NULL;
 }
 
+// Thread responsável por desenhar o tabuleiro continuamente
 void* draw_thread_fn(void* arg) {
     draw_thread_args_t* args = (draw_thread_args_t*)arg;
     board_t* board = args->board;
     
     while (game_running) {
+        // Região crítica - protegida por mutex
         pthread_mutex_lock(&trinco);
         draw_board(board, DRAW_MENU);
         pthread_mutex_unlock(&trinco);
@@ -247,6 +265,7 @@ void* draw_thread_fn(void* arg) {
     return NULL;
 }
 
+// Inicia e gere as threads do jogo
 int play_board(board_t* game_board) {
     // Resetar flags globais
     game_running = 1;
@@ -290,12 +309,15 @@ int play_board(board_t* game_board) {
         game_running = 0;
     }
     
+    // Espera pela conclusão da thread do Pacman
     pthread_join(pacman_tid, NULL);
     
+    // Espera pela conclusão das threads dos fantasmas
     for (int i = 0; i < game_board->n_ghosts; i++) {
         pthread_join(ghost_tids[i], NULL);
     }
     
+    // Espera pela conclusão da thread de desenho
     pthread_join(draw_tid, NULL);
     
     // Desenho final
@@ -316,6 +338,7 @@ int main(int argc, char** argv) {
     open_debug_file("debug.log");
     terminal_init();
     
+    // Inicialização do estado do jogo
     int accumulated_points = 0;
     bool end_game = false;
     board_t game_board;
@@ -330,7 +353,9 @@ int main(int argc, char** argv) {
     struct dirent *entry;
     int level_number = 1;
 
+    // Processa todos os níveis na diretoria
     while (!end_game && (entry = readdir(directory)) != NULL) {
+        // Ignora entradas especiais do sistema de ficheiros
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
             continue;
 
@@ -343,6 +368,7 @@ int main(int argc, char** argv) {
             
         snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);     //cria o path completo do level
 
+        // Carrega e processa o ficheiro do nível
         parse_level_file_posix(caminho, levels_dir);
         parser_apply_to_board(&game_board);
         
@@ -353,9 +379,11 @@ int main(int argc, char** argv) {
         draw_board(&game_board, DRAW_MENU);
         refresh_screen();
 
+        // Loop principal de cada nível
         while (true) {
             int result = play_board(&game_board);
 
+            // Sistema de backup usando fork
             if (result == CREATE_BACKUP) {
                 backup_control = 1;
                 backup_used = 0;
@@ -367,15 +395,19 @@ int main(int argc, char** argv) {
                         break;
                     }
                     
+                    // Processo filho continua o jogo
                     if (pid == 0) {
                         break;
                     }
+                    // Processo pai aguarda pelo filho
                     else {
                         int status;
                         waitpid(pid, &status, 0);
                         
                         if (WIFEXITED(status)) {
-                            int exit_code = WEXITSTATUS(status);                            
+                            int exit_code = WEXITSTATUS(status);
+                            
+                            // Filho terminou por quit
                             if (exit_code == 2) {
                                 screen_refresh(&game_board, DRAW_GAME_OVER);
                                 sleep_ms(game_board.tempo);
@@ -386,6 +418,7 @@ int main(int argc, char** argv) {
                                 break;
                             }
                             
+                            // Filho completou o nível
                             if (exit_code == 3) {
                                 screen_refresh(&game_board, DRAW_WIN);
                                 sleep_ms(game_board.tempo);
@@ -396,6 +429,7 @@ int main(int argc, char** argv) {
                                 break;
                             }
                             
+                            // Gestão de uso do backup
                             if (backup_used == 0) {
                                 backup_used = 1;
                                 draw_board(&game_board, DRAW_MENU);
@@ -419,7 +453,7 @@ int main(int argc, char** argv) {
                 continue;
             }
 
-    
+            // Pacman chegou ao portal - avança para próximo nível
             if (result == NEXT_LEVEL) {           
             screen_refresh(&game_board, DRAW_WIN);
             sleep_ms(game_board.tempo);
@@ -430,7 +464,9 @@ int main(int argc, char** argv) {
             break;
         }
 
+            // Pacman morreu
             if (result == DEAD_PACMAN) {
+                // Processo filho termina com código específico
                 if (backup_control == 1) {
                     screen_refresh(&game_board, DRAW_GAME_OVER);
                     sleep_ms(game_board.tempo);
@@ -446,7 +482,9 @@ int main(int argc, char** argv) {
                 break;
             }
 
+            // Utilizador saiu do jogo
             if (result == QUIT_GAME) {
+                // Processo filho termina com código específico
                 if (backup_control == 1) {
                     screen_refresh(&game_board, DRAW_GAME_OVER);
                     sleep_ms(game_board.tempo);
@@ -466,6 +504,7 @@ int main(int argc, char** argv) {
         }
     }
     
+    // Processo filho termina com sucesso de nível
     if (backup_control == 1 && !end_game) {
         _exit(3);
     }

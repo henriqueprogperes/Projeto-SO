@@ -9,7 +9,7 @@
 
 FILE * debugfile;
 
-// Helper private function to find and kill pacman at specific position
+// Encontra e mata o Pacman numa posição específica
 static int find_and_kill_pacman(board_t* board, int new_x, int new_y) {
     for (int p = 0; p < board->n_pacmans; p++) {
         pacman_t* pac = &board->pacmans[p];
@@ -22,12 +22,12 @@ static int find_and_kill_pacman(board_t* board, int new_x, int new_y) {
     return VALID_MOVE;
 }
 
-// Helper private function for getting board position index
+// Obtém índice da posição no tabuleiro
 static inline int get_board_index(board_t* board, int x, int y) {
     return y * board->width + x;
 }
 
-// Helper private function for checking valid position
+// Verifica se posição está dentro dos limites do tabuleiro
 static inline int is_valid_position(board_t* board, int x, int y) {
     return (x >= 0 && x < board->width) && (y >= 0 && y < board->height); // Inside of the board boundaries
 }
@@ -48,7 +48,7 @@ int move_pacman(board_t* board, int pacman_index, command_t* command) {
     int new_x = pac->pos_x;
     int new_y = pac->pos_y;
 
-    // check passo
+    // Verifica e decrementa contador de espera
     if (pac->waiting > 0) {
         pac->waiting -= 1;
         return VALID_MOVE;        
@@ -57,12 +57,13 @@ int move_pacman(board_t* board, int pacman_index, command_t* command) {
 
     char direction = command->command;
 
+    // Movimento aleatório
     if (direction == 'R') {
         char directions[] = {'W', 'S', 'A', 'D'};
         direction = directions[rand() % 4];
     }
 
-    // Calculate new position based on direction
+    // Calcula nova posição baseada na direção
     switch (direction) {
         case 'W': // Up
             new_y--;
@@ -99,29 +100,31 @@ int move_pacman(board_t* board, int pacman_index, command_t* command) {
     int old_index = get_board_index(board, pac->pos_x, pac->pos_y);
     char target_content = board->board[new_index].content;
 
+    // Verifica se chegou ao portal
     if (board->board[new_index].has_portal) {
         board->board[old_index].content = ' ';
         board->board[new_index].content = 'P';
         return REACHED_PORTAL;
     }
 
-    // Check for walls
+    // Verifica colisão com paredes
     if (target_content == 'W') {
         return INVALID_MOVE;
     }
 
-    // Check for ghosts
+    // Verifica colisão com fantasmas
     if (target_content == 'M') {
         kill_pacman(board, pacman_index);
         return DEAD_PACMAN;
     }
 
-    // Collect points
+    // Recolhe pontos (dots)
     if (board->board[new_index].has_dot) {
         pac->points++;
         board->board[new_index].has_dot = 0;
     }
 
+    // Atualiza posição no tabuleiro
     board->board[old_index].content = ' ';
     pac->pos_x = new_x;
     pac->pos_y = new_y;
@@ -130,7 +133,7 @@ int move_pacman(board_t* board, int pacman_index, command_t* command) {
     return VALID_MOVE;
 }
 
-// Helper private function for charged ghost movement in one direction
+// Movimento carregado do fantasma numa direção específica
 static int move_ghost_charged_direction(board_t* board, ghost_t* ghost, char direction, int* new_x, int* new_y) {
     int x = ghost->pos_x;
     int y = ghost->pos_y;
@@ -216,12 +219,14 @@ int move_ghost_charged(board_t* board, int ghost_index, char direction) {
     int new_y = y;
 
     ghost->charged = 0; //uncharge
+    // Calcula movimento carregado
     int result = move_ghost_charged_direction(board, ghost, direction, &new_x, &new_y);
     if (result == INVALID_MOVE) {
         debug("DEFAULT CHARGED MOVE - direction = %c\n", direction);
         return INVALID_MOVE;
     }
 
+    // Atualiza posição do fantasma no tabuleiro
     // Get board indices
     int old_index = get_board_index(board, ghost->pos_x, ghost->pos_y);
     int new_index = get_board_index(board, new_x, new_y);
@@ -241,7 +246,7 @@ int move_ghost(board_t* board, int ghost_index, command_t* command) {
     int new_x = ghost->pos_x;
     int new_y = ghost->pos_y;
 
-    // check passo
+    // Verifica e decrementa contador de espera
     if (ghost->waiting > 0) {
         ghost->waiting -= 1;
         return VALID_MOVE;
@@ -250,6 +255,7 @@ int move_ghost(board_t* board, int ghost_index, command_t* command) {
 
     char direction = command->command;
     
+    // Movimento aleatório
     if (direction == 'R') {
         char directions[] = {'W', 'S', 'A', 'D'};
         direction = directions[rand() % 4];
@@ -286,6 +292,7 @@ int move_ghost(board_t* board, int ghost_index, command_t* command) {
 
     // Logic for the WASD movement
     ghost->current_move++;
+    // Se carregado, executa movimento especial
     if (ghost->charged)
         return move_ghost_charged(board, ghost_index, direction);
 
@@ -294,6 +301,7 @@ int move_ghost(board_t* board, int ghost_index, command_t* command) {
         return INVALID_MOVE;
     }
 
+    // Verifica conteúdo da posição alvo
     // Check board position
     int new_index = get_board_index(board, new_x, new_y);
     int old_index = get_board_index(board, ghost->pos_x, ghost->pos_y);
@@ -305,11 +313,13 @@ int move_ghost(board_t* board, int ghost_index, command_t* command) {
     }
 
     int result = VALID_MOVE;
+    // Verifica colisão com Pacman
     // Check for pacman
     if (target_content == 'P') {
         result = find_and_kill_pacman(board, new_x, new_y);
     }
 
+    // Atualiza tabuleiro
     // Update board - clear old position (restore what was there)
     board->board[old_index].content = ' '; // Or restore the dot if ghost was on one
 
@@ -334,12 +344,14 @@ void kill_pacman(board_t* board, int pacman_index) {
     pac->alive = 0;
 }
 
+// Carrega Pacman no tabuleiro
 // Static Loading
 int load_pacman(board_t* board, int points) {
     // Usar posição já definida pelo parser se válida
     int x = board->pacmans[0].pos_x;
     int y = board->pacmans[0].pos_y;
 
+    /* Se posição inválida ou em parede, procura primeira posição válida */
     /* se posição inválida OU cai numa parede, escolhe primeira casa não-W */
     if (x < 0 || y < 0 || x >= board->width || y >= board->height ||
         board->board[y * board->width + x].content == 'W') {
@@ -370,6 +382,7 @@ int load_pacman(board_t* board, int points) {
     return 0;
 }
 
+// Carrega fantasmas no tabuleiro
 // Static Loading
 int load_ghost(board_t* board) {
     // Se os fantasmas já vieram do parser, só desenhar posições e sair
@@ -395,18 +408,12 @@ int load_ghost(board_t* board) {
     return 1;
 }
 
+// Carrega e inicializa um nível
 int load_level(board_t *board, int points) {
-    //board->height = 5;
-    //board->width = 10;
-    //board->tempo = 10;
-
-    //board->n_ghosts = 2;
-    //board->n_pacmans = 1;
-
-    //sprintf(board->level_name, "Static Level");
 
     int has_map = (board->board != NULL && board->width > 0 && board->height > 0);
 
+    // Cria mapa estático se não existir
     if (!has_map) {
         for (int i = 0; i < board->height; i++) {
             for (int j = 0; j < board->width; j++) {
@@ -491,7 +498,6 @@ void print_board(board_t *board) {
 
     buffer[offset] = '\0';
 
-    debug("%s", buffer);
 }
 
 void unload_level(board_t * board) {
