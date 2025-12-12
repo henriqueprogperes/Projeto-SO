@@ -1,0 +1,13 @@
+DIM 8 10
+TEMPO 10
+#PAC 1.p
+MON 1.m 
+# Board layout
+XXXXXXXoXX
+XooooooooX
+XoXoXoXooX
+XoooooooXX
+Xoooo@ooXX
+XooXoXoooX
+XoooooooXX
+XXXXXXXXXX

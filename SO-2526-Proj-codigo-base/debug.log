@@ -1,26 +1,39 @@
 Pacman position invalid/not set or on wall, searching fallback
-REFRESH
-REFRESH
-=== [37200] LEVEL INFO ===
+=== [5076] LEVEL INFO ===
+Dimensions: 8 x 10
+Tempo: 10
+Pacman file: 
+Monster files (1):
+  - 1.m
+
+=== BOARD ===
+WWWWWWW WW
+W        W
+W W W W  W
+W       WW
+W    P  WW
+W MW W   W
+W       WW
+WWWWWWWWWW
+==================
+Pacman position invalid/not set or on wall, searching fallback
+=== [5076] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
-Monster files (2):
+Monster files (1):
   - 1.m
-  - 2.m
 
 === BOARD ===
 WWWWWWWWWWWWWW
-W     M    WWW
+W          WWW
 W     P    WWW
-W M          W
 W            W
+WM           W
 WWWWWWWWWWWWWW
 ==================
 Pacman position invalid/not set or on wall, searching fallback
-REFRESH
-REFRESH
-=== [37200] LEVEL INFO ===
+=== [5076] LEVEL INFO ===
 Dimensions: 6 x 14
 Tempo: 10
 Pacman file: 
@@ -31,7 +44,7 @@ Monster files (1):
 WWWWWWWWWWWWWW
 W    WWW  W  W
 W         W  W
-WM    P   W  W
-W         W  W
+W     P   W  W
+WM        W  W
 WWWWWWWWWWWWWW
 ==================
