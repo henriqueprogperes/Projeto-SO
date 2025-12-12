@@ -101,32 +101,43 @@ static void parse_pac_line_cb(char *line) {
 
     if (strcmp(tok, "PASSO") == 0) {
         char *num = strtok(NULL, " \t");
-        if (num) g_pac_passo = atoi(num);
+        if (num) {
+            int val = atoi(num);
+            if (val >= 0) g_pac_passo = val;  // VERIFICAÇÃO: só valores não-negativos
+        }
         return;
     }
     if (strcmp(tok, "POS") == 0) {
         char *ly = strtok(NULL, " \t");
         char *lx = strtok(NULL, " \t");
         if (ly && lx) {
-            g_pac_pos_y = atoi(ly);
-            g_pac_pos_x = atoi(lx);
+            int y = atoi(ly);
+            int x = atoi(lx);
+            // VERIFICAÇÃO: posições não-negativas (limites do tabuleiro são verificados depois)
+            if (x >= 0 && y >= 0) {
+                g_pac_pos_y = y;
+                g_pac_pos_x = x;
+            }
         }
         return;
     }
     if (strcmp(tok, "T") == 0) {
         char *num = strtok(NULL, " \t");
-        if (num && g_pac_nmoves < MAX_MOVES) {
+        if (num && g_pac_nmoves < MAX_MOVES) {  // VERIFICAÇÃO: não exceder MAX_MOVES
             int t = atoi(num);
-            g_pac_moves[g_pac_nmoves].command = 'T';
-            g_pac_moves[g_pac_nmoves].turns = t;
-            g_pac_moves[g_pac_nmoves].turns_left = t;
-            g_pac_nmoves++;
+            if (t > 0) {  // VERIFICAÇÃO: turns deve ser positivo
+                g_pac_moves[g_pac_nmoves].command = 'T';
+                g_pac_moves[g_pac_nmoves].turns = t;
+                g_pac_moves[g_pac_nmoves].turns_left = t;
+                g_pac_nmoves++;
+            }
         }
         return;
     }
     if (strlen(tok) == 1) {
         char cmd = tok[0];
-        if ((cmd == 'A' || cmd == 'D' || cmd == 'W' || cmd == 'S' || cmd == 'R' || cmd == 'C' || cmd == 'G') && g_pac_nmoves < MAX_MOVES) {         //ATENÇAO
+        if ((cmd == 'A' || cmd == 'D' || cmd == 'W' || cmd == 'S' || cmd == 'R' || cmd == 'C' || cmd == 'G') 
+            && g_pac_nmoves < MAX_MOVES) {  // VERIFICAÇÃO: não exceder MAX_MOVES
             g_pac_moves[g_pac_nmoves].command = cmd;
             g_pac_moves[g_pac_nmoves].turns = 1;
             g_pac_moves[g_pac_nmoves].turns_left = 1;
@@ -137,7 +148,7 @@ static void parse_pac_line_cb(char *line) {
 
 // Processa uma linha do ficheiro .m (Monstro)
 static void parse_mon_line_cb(int idx, char *line) {
-    if (idx < 0 || idx >= MAX_GHOSTS || !line || line[0] == '\0') return;
+    if (idx < 0 || idx >= MAX_GHOSTS || !line || line[0] == '\0') return;  // VERIFICAÇÃO: índice válido
     if (line[0] == '#') return;
 
     char *tok = strtok(line, " \t");
@@ -145,33 +156,43 @@ static void parse_mon_line_cb(int idx, char *line) {
 
     if (strcmp(tok, "PASSO") == 0) {
         char *num = strtok(NULL, " \t");
-        if (num) g_mon_passo[idx] = atoi(num);
+        if (num) {
+            int val = atoi(num);
+            if (val >= 0) g_mon_passo[idx] = val;  // VERIFICAÇÃO: só valores não-negativos
+        }
         return;
     }
     if (strcmp(tok, "POS") == 0) {
         char *ly = strtok(NULL, " \t");
         char *lx = strtok(NULL, " \t");
         if (ly && lx) {
-            g_mon_pos_y[idx] = atoi(ly);
-            g_mon_pos_x[idx] = atoi(lx);
+            int y = atoi(ly);
+            int x = atoi(lx);
+            // VERIFICAÇÃO: posições não-negativas
+            if (x >= 0 && y >= 0) {
+                g_mon_pos_y[idx] = y;
+                g_mon_pos_x[idx] = x;
+            }
         }
         return;
     }
     if (strcmp(tok, "T") == 0) {
         char *num = strtok(NULL, " \t");
-        if (num && g_mon_nmoves[idx] < MAX_MOVES) {
+        if (num && g_mon_nmoves[idx] < MAX_MOVES) {  // VERIFICAÇÃO: não exceder MAX_MOVES
             int t = atoi(num);
-            g_mon_moves[idx][g_mon_nmoves[idx]].command = 'T';
-            g_mon_moves[idx][g_mon_nmoves[idx]].turns = t;
-            g_mon_moves[idx][g_mon_nmoves[idx]].turns_left = t;
-            g_mon_nmoves[idx]++;
+            if (t > 0) {  // VERIFICAÇÃO: turns deve ser positivo
+                g_mon_moves[idx][g_mon_nmoves[idx]].command = 'T';
+                g_mon_moves[idx][g_mon_nmoves[idx]].turns = t;
+                g_mon_moves[idx][g_mon_nmoves[idx]].turns_left = t;
+                g_mon_nmoves[idx]++;
+            }
         }
         return;
     }
     if (strlen(tok) == 1) {
         char cmd = tok[0];
         if ((cmd == 'A' || cmd == 'D' || cmd == 'W' || cmd == 'S' || cmd == 'R' || cmd == 'C')
-            && g_mon_nmoves[idx] < MAX_MOVES) {
+            && g_mon_nmoves[idx] < MAX_MOVES) {  // VERIFICAÇÃO: não exceder MAX_MOVES
             g_mon_moves[idx][g_mon_nmoves[idx]].command = cmd;
             g_mon_moves[idx][g_mon_nmoves[idx]].turns = 1;
             g_mon_moves[idx][g_mon_nmoves[idx]].turns_left = 1;
@@ -183,6 +204,8 @@ static void parse_mon_line_cb(int idx, char *line) {
 // Lê e processa ficheiro .p do Pacman
 static void read_pac_file(const char *levels_dir, const char *fname) {
     if (!fname || !fname[0]) return;
+    
+    // VERIFICAÇÃO: copiar com limite
     strncpy(g_pac_file, fname, sizeof(g_pac_file)-1);
     g_pac_file[sizeof(g_pac_file)-1] = '\0';
 
@@ -211,7 +234,7 @@ static void read_pac_file(const char *levels_dir, const char *fname) {
                 parse_pac_line_cb(line);  // processar a linha
                 line_len = 0;
             } else {
-                if (line_len + 1 < sizeof(line)) {
+                if (line_len + 1 < sizeof(line)) {  // VERIFICAÇÃO: não exceder buffer
                     line[line_len++] = c;
                 }
             }
@@ -229,8 +252,9 @@ static void read_pac_file(const char *levels_dir, const char *fname) {
 
 // Lê e processa ficheiro .m de um monstro
 static void read_mon_file(const char *levels_dir, const char *fname, int idx) {
-    if (!fname || !fname[0] || idx < 0 || idx >= MAX_GHOSTS) return;
+    if (!fname || !fname[0] || idx < 0 || idx >= MAX_GHOSTS) return;  // VERIFICAÇÃO: índice válido
 
+    // VERIFICAÇÃO: copiar com limite
     strncpy(g_mon_file[idx], fname, sizeof(g_mon_file[idx])-1);
     g_mon_file[idx][sizeof(g_mon_file[idx])-1] = '\0';
 
@@ -259,7 +283,7 @@ static void read_mon_file(const char *levels_dir, const char *fname, int idx) {
                 parse_mon_line_cb(idx, line);  // processar a linha do monstro idx
                 line_len = 0;
             } else {
-                if (line_len + 1 < sizeof(line)) {
+                if (line_len + 1 < sizeof(line)) {  // VERIFICAÇÃO: não exceder buffer
                     line[line_len++] = c;
                 }
             }
@@ -290,7 +314,7 @@ void parse_line(char *buffer, const char *levels_dir) {
     char original[512];
     size_t copy_len = strlen(buffer);
 
-    if (copy_len >= sizeof(original)){
+    if (copy_len >= sizeof(original)){  // VERIFICAÇÃO: limitar cópia
         copy_len = sizeof(original) - 1;
     }
 
@@ -300,7 +324,7 @@ void parse_line(char *buffer, const char *levels_dir) {
     // Verifica se é linha de mapa
     // Se começar por x/X, o/O, 0, @ é linha de mapa
     if (is_map_start(original[0])) {
-        if (g_map_rows < MAX_MAP_LINES) {
+        if (g_map_rows < MAX_MAP_LINES) {  // VERIFICAÇÃO: não exceder MAX_MAP_LINES
             g_map_lines[g_map_rows] = str_dup(original);        //guarda no array de linhas lidas do mapa na posiçao g_map_rows 
             if (g_map_lines[g_map_rows]) g_map_rows++;
         }
@@ -314,16 +338,25 @@ void parse_line(char *buffer, const char *levels_dir) {
     // Processa dimensões do tabuleiro
     if (strcmp(token, "DIM") == 0) {
         token = strtok(NULL, " \t\n");
-        if (token) g_rows = atoi(token);        //guarda o numero de linhas
+        if (token) {
+            int val = atoi(token);
+            if (val > 0 && val <= 1000) g_rows = val;  // VERIFICAÇÃO: dimensões razoáveis (1-1000)
+        }
         token = strtok(NULL, " \t\n");
-        if (token) g_cols = atoi(token);        //guarda o numero de colunas
+        if (token) {
+            int val = atoi(token);
+            if (val > 0 && val <= 1000) g_cols = val;  // VERIFICAÇÃO: dimensões razoáveis (1-1000)
+        }
         return;                                 //atoi converte string para inteiro
     }
 
     // Processa tempo do jogo
     if (strcmp(token, "TEMPO") == 0) {
         token = strtok(NULL, " \t\n");
-        if (token) g_tempo = atoi(token);        //guarda o tempo
+        if (token) {
+            int val = atoi(token);
+            if (val >= 0) g_tempo = val;  // VERIFICAÇÃO: tempo não-negativo
+        }
         return;                                 //atoi converte string para inteiro
     }
 
@@ -342,7 +375,7 @@ void parse_line(char *buffer, const char *levels_dir) {
         g_mon_count = 0;
 
         char *fname = strtok(NULL, " \t\n");
-        while (fname && g_mon_count < MAX_GHOSTS) {
+        while (fname && g_mon_count < MAX_GHOSTS) {  // VERIFICAÇÃO: não exceder MAX_GHOSTS
             strncpy(g_mon_file[g_mon_count], fname, sizeof(g_mon_file[g_mon_count]) - 1);
             g_mon_file[g_mon_count][sizeof(g_mon_file[g_mon_count]) - 1] = '\0';
             g_mon_nmoves[g_mon_count] = 0;
@@ -371,13 +404,18 @@ void parse_line(char *buffer, const char *levels_dir) {
 void parser_apply_to_board(board_t *board) {
     if (!board) return;
 
-    if (g_rows > 0) board->height = g_rows;
-    if (g_cols > 0) board->width  = g_cols;
-    if (g_tempo > 0) board->tempo = g_tempo;
+    // VERIFICAÇÃO: dimensões razoáveis
+    if (g_rows > 0 && g_rows <= 1000) board->height = g_rows;
+    if (g_cols > 0 && g_cols <= 1000) board->width  = g_cols;
+    if (g_tempo >= 0) board->tempo = g_tempo;
 
     // Aloca memória para o tabuleiro se necessário
     if (board->width > 0 && board->height > 0 && board->board == NULL) {
-        board->board = calloc(board->width * board->height, sizeof(*board->board));
+        // VERIFICAÇÃO: evitar overflow na multiplicação
+        size_t total_cells = (size_t)board->width * (size_t)board->height;
+        if (total_cells > 0 && total_cells <= 1000000) {  // máximo 1 milhão de células
+            board->board = calloc(total_cells, sizeof(*board->board));
+        }
     }
 
     // Inicializar o tabuleiro a vazio
@@ -442,54 +480,66 @@ void parser_apply_to_board(board_t *board) {
     if (board->pacmans == NULL) {
         board->pacmans = calloc(board->n_pacmans, sizeof(*board->pacmans));
     }
-    pacman_t *p = &board->pacmans[0];
+    
+    if (board->pacmans) {  // VERIFICAÇÃO: malloc pode falhar
+        pacman_t *p = &board->pacmans[0];
 
-    // Se não houver ficheiro .p, Pacman é controlado pelo utilizador
-    if (!g_pac_seen) {
-        p->n_moves = 0;        // utilizador controla
-        p->current_move = 0;
-        p->waiting = 0;
-        p->passo = 0;
-    } else {
-        // Carrega dados do ficheiro .p
-        p->passo = g_pac_passo;
-        p->waiting = g_pac_passo;
-        if (g_pac_pos_x >= 0 && g_pac_pos_y >= 0) {
-            p->pos_x = g_pac_pos_x;
-            p->pos_y = g_pac_pos_y;
+        // Se não houver ficheiro .p, Pacman é controlado pelo utilizador
+        if (!g_pac_seen) {
+            p->n_moves = 0;        // utilizador controla
+            p->current_move = 0;
+            p->waiting = 0;
+            p->passo = 0;
+        } else {
+            // Carrega dados do ficheiro .p
+            p->passo = g_pac_passo;
+            p->waiting = g_pac_passo;
+            if (g_pac_pos_x >= 0 && g_pac_pos_y >= 0) {
+                p->pos_x = g_pac_pos_x;
+                p->pos_y = g_pac_pos_y;
+            }
+            p->n_moves = g_pac_nmoves;
+            p->current_move = 0;
+            for (int i = 0; i < g_pac_nmoves && i < MAX_MOVES; i++) {  // VERIFICAÇÃO: limitar cópia
+                p->moves[i] = g_pac_moves[i];
+            }
+            strncpy(board->pacman_file, g_pac_file, sizeof(board->pacman_file)-1);
+            board->pacman_file[sizeof(board->pacman_file)-1] = '\0';
         }
-        p->n_moves = g_pac_nmoves;
-        p->current_move = 0;
-        for (int i = 0; i < g_pac_nmoves && i < MAX_MOVES; i++) {
-            p->moves[i] = g_pac_moves[i];
-        }
-        strncpy(board->pacman_file, g_pac_file, sizeof(board->pacman_file)-1);
-        board->pacman_file[sizeof(board->pacman_file)-1] = '\0';
     }
 
     // Configura monstros
     // Monstros
     if (g_mon_count > 0) {
-        board->n_ghosts = g_mon_count;
+        // VERIFICAÇÃO: limitar ao máximo
+        int safe_count = (g_mon_count <= MAX_GHOSTS) ? g_mon_count : MAX_GHOSTS;
+        board->n_ghosts = safe_count;
+        
         if (board->ghosts == NULL) {
             board->ghosts = calloc(board->n_ghosts, sizeof(*board->ghosts));
         }
-        for (int i = 0; i < g_mon_count; i++) {
-            ghost_t *g = &board->ghosts[i];
-            g->passo = g_mon_passo[i];
-            g->waiting = g_mon_passo[i];
-            g->pos_x = g_mon_pos_x[i];
-            g->pos_y = g_mon_pos_y[i];
-            g->current_move = 0;
-            g->charged = 0;
+        
+        if (board->ghosts) {  // VERIFICAÇÃO: malloc pode falhar
+            for (int i = 0; i < safe_count; i++) {
+                ghost_t *g = &board->ghosts[i];
+                g->passo = g_mon_passo[i];
+                g->waiting = g_mon_passo[i];
+                g->pos_x = g_mon_pos_x[i];
+                g->pos_y = g_mon_pos_y[i];
+                g->current_move = 0;
+                g->charged = 0;
 
-            g->n_moves = g_mon_nmoves[i];
-            for (int m = 0; m < g->n_moves && m < MAX_MOVES; m++) {
-                g->moves[m] = g_mon_moves[i][m];
+                // VERIFICAÇÃO: limitar número de movimentos
+                int safe_moves = (g_mon_nmoves[i] <= MAX_MOVES) ? g_mon_nmoves[i] : MAX_MOVES;
+                g->n_moves = safe_moves;
+                
+                for (int m = 0; m < safe_moves; m++) {
+                    g->moves[m] = g_mon_moves[i][m];
+                }
+
+                strncpy(board->ghosts_files[i], g_mon_file[i], sizeof(board->ghosts_files[i])-1);
+                board->ghosts_files[i][sizeof(board->ghosts_files[i])-1] = '\0';
             }
-
-            strncpy(board->ghosts_files[i], g_mon_file[i], sizeof(board->ghosts_files[i])-1);
-            board->ghosts_files[i][sizeof(board->ghosts_files[i])-1] = '\0';
         }
     }
 
