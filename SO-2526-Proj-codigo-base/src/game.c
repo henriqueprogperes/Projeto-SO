@@ -14,13 +14,16 @@
 #include <sys/wait.h>
 #include "parser.h"
 #include <pthread.h>
+#include "protocol.h"
 
 #define CONTINUE_PLAY 0
 #define NEXT_LEVEL 1
 #define QUIT_GAME 2
 #define CREATE_BACKUP 4
 #define MAX_SIZE_COMMAND 256
-
+#define OP_CODE_PLAY 3
+#define OP_CODE_CONNECT 1
+#define OP_CODE_DISCONNECT 2
 
 
 // Sincronização entre threads
@@ -65,17 +68,11 @@ static void parse_level_file_posix(const char *path, const char *levels_dir) {
     close(fd);
 }
 
-// Desenha e atualiza o ecrã com delay conforme tempo do nível
-void screen_refresh(board_t * game_board, int mode) {
-    draw_board(game_board, mode);
-    refresh_screen();
-    if(game_board->tempo != 0)
-        sleep_ms(game_board->tempo);       
-}
 
 typedef struct {
     board_t* board;
     int pacman_index;
+    int fd_pedidos;
 } pacman_thread_args_t;
 
 typedef struct {
@@ -85,109 +82,137 @@ typedef struct {
 
 typedef struct {
     board_t* board;
-} draw_thread_args_t;
+    int fd_notif;          // FIFO de notificações do cliente
+    int* game_running_ptr; // ponteiro para a flag global
+} session_manager_args_t;
 
-// Thread que controla o movimento do Pacman
+
+
+typedef struct {
+    board_t board;
+    int fd_pedidos;
+    int fd_notif;
+    int accumulated_points;
+} Session;
+
+
 void* pacman_thread_fn(void* arg) {
-    pacman_thread_args_t* args = (pacman_thread_args_t*)arg;        //cast do argumento para a struct de argumentos
+    pacman_thread_args_t* args = (pacman_thread_args_t*)arg;
     board_t* board = args->board;
     pacman_t* pacman = &board->pacmans[args->pacman_index];
-    
+    int fd_pedidos = args->fd_pedidos;
+
     while (game_running) {
         command_t* play;
-        
-        // Região crítica - protegida por mutex
+
+        // verificar se o cliente fechou o FIFO
+        char tmp;
+        ssize_t test = read(fd_pedidos, &tmp, 0);
+        if (test == 0) {
+            pthread_mutex_lock(&trinco);
+            game_result = QUIT_GAME;
+            game_running = 0;
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
+
+
         pthread_mutex_lock(&trinco);
-        
+
         if (!game_running) {
             pthread_mutex_unlock(&trinco);
             break;
         }
-        
-        // Verifica se Pacman morreu
+
         if (!pacman->alive) {
             game_result = DEAD_PACMAN;
             game_running = 0;
             pthread_mutex_unlock(&trinco);
             break;
         }
-        
-        // Se Pacman é controlado pelo utilizador
+
         if (pacman->n_moves == 0) {
             pthread_mutex_unlock(&trinco);
-            
-            // Lê input do utilizador
-            command_t c;
-            c.command = get_input();
-            
-            // Sem input válido, continua a esperar
-            if (c.command == '\0') {
+
+            // Ler comando do FIFO
+            play_msg_t msg;
+            ssize_t n = read(fd_pedidos, &msg, sizeof(msg));
+
+            // Cliente fechou FIFO
+            if (n == 0) {
                 pthread_mutex_lock(&trinco);
-                if (!pacman->alive) {
-                    game_result = DEAD_PACMAN;
-                    game_running = 0;
-                    pthread_mutex_unlock(&trinco);
-                    break;
-                }
+                game_result = QUIT_GAME;
+                game_running = 0;
                 pthread_mutex_unlock(&trinco);
-                
+                break;
+            }
+
+            // Erro ou nada para ler
+            if (n < 0) {
                 sleep_ms(10);
                 continue;
             }
-            
+
+            // Comando inválido
+            if (msg.op_code != OP_CODE_PLAY) {
+                sleep_ms(10);
+                continue;
+            }
+
+            // Construir comando
+            command_t c;
+            c.command = msg.command;
             c.turns = 1;
             c.turns_left = 1;
             play = &c;
-            
+
             pthread_mutex_lock(&trinco);
-            
+
             if (!pacman->alive) {
                 game_result = DEAD_PACMAN;
                 game_running = 0;
                 pthread_mutex_unlock(&trinco);
                 break;
             }
-            
-            // Comando Q para sair do jogo
+
             if (play->command == 'Q') {
                 game_result = QUIT_GAME;
                 game_running = 0;
                 pthread_mutex_unlock(&trinco);
                 break;
             }
-            
+
         } else {
-            // Pacman automático - segue movimentos pré-definidos
+            // Pacman automático
             play = &pacman->moves[pacman->current_move % pacman->n_moves];
+            pacman->current_move++;
         }
-        
-        // Executa movimento do Pacman
+
+        // Executar movimento
         int result = move_pacman(board, args->pacman_index, play);
-        
-        // Verifica resultado do movimento
+
         if (result == REACHED_PORTAL) {
             game_result = NEXT_LEVEL;
             game_running = 0;
             pthread_mutex_unlock(&trinco);
             break;
         }
-        
+
         if (result == DEAD_PACMAN) {
             game_result = DEAD_PACMAN;
             game_running = 0;
             pthread_mutex_unlock(&trinco);
             break;
         }
-        
+
         pthread_mutex_unlock(&trinco);
-        
-        if (board->tempo > 0) {
+
+        if (board->tempo > 0)
             sleep_ms(board->tempo);
-        } else {
+        else
             sleep_ms(10);
-        }
     }
-    
+
     return NULL;
 }
 
@@ -230,193 +255,264 @@ void* ghost_thread_fn(void* arg) {
     return NULL;
 }
 
-// Thread responsável por desenhar o tabuleiro continuamente
-void* draw_thread_fn(void* arg) {
-    draw_thread_args_t* args = (draw_thread_args_t*)arg;
+
+void* session_manager_thread_fn(void* arg) {
+    session_manager_args_t* args = (session_manager_args_t*)arg;
     board_t* board = args->board;
-    
-    while (game_running) {
-        // Região crítica - protegida por mutex
+    int fd_notif = args->fd_notif;
+
+    while (*(args->game_running_ptr)) {
+
         pthread_mutex_lock(&trinco);
-        draw_board(board, DRAW_MENU);
-        pthread_mutex_unlock(&trinco);
-        
-        refresh_screen();
-        
-        if (board->tempo > 0) {
-            sleep_ms(board->tempo);
-        } else {
-            sleep_ms(100);
+
+        // Construir header da mensagem
+        update_header_t h;
+        h.op_code = 4;
+        h.width = board->width;
+        h.height = board->height;
+        h.tempo = board->tempo;
+        h.victory = (game_result == NEXT_LEVEL);
+        h.game_over = (game_result == DEAD_PACMAN || game_result == QUIT_GAME);
+        h.accumulated_points = board->pacmans[0].points;
+
+        // Enviar header
+        if (write(fd_notif, &h, sizeof(h)) <= 0) {
+            // Cliente fechou FIFO → terminar sessão
+            game_running = 0;
+            pthread_mutex_unlock(&trinco);
+            break;
         }
+
+
+        // Enviar conteúdo do tabuleiro
+        int total = board->width * board->height;
+        char* buf = malloc(total);
+
+        for (int i = 0; i < total; i++) {
+            buf[i] = board->board[i].content;
+        }
+
+        if (write(fd_notif, buf, total) <= 0) {
+            // Cliente fechou FIFO → terminar sessão
+            game_running = 0;
+            free(buf);
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
+        free(buf);
+
+        pthread_mutex_unlock(&trinco);
+
+        // Esperar pelo próximo ciclo
+        if (board->tempo > 0)
+            sleep_ms(board->tempo);
+        else
+            sleep_ms(100);
     }
-    
+
     return NULL;
 }
 
-// Inicia e gere as threads do jogo
-int play_board(board_t* game_board) {
-    // Resetar flags globais
+
+
+
+int play_board_server(Session *s) {
+    board_t *game_board = &s->board;
+
     game_running = 1;
     game_result = CONTINUE_PLAY;
-    
+
     pthread_t pacman_tid;
     pthread_t ghost_tids[MAX_GHOSTS];
-    pthread_t draw_tid;
-    
-    // Argumentos para as threads
+    pthread_t session_tid;
+
     pacman_thread_args_t pacman_args = {
         .board = game_board,
-        .pacman_index = 0
+        .pacman_index = 0,
+        .fd_pedidos = s->fd_pedidos
     };
-    
+
+    if (pthread_create(&pacman_tid, NULL, pacman_thread_fn, &pacman_args) != 0) {
+        fprintf(stderr, "Erro ao criar thread do Pacman\n");
+        game_running = 0;
+        return QUIT_GAME;
+    }
+
+
     ghost_thread_args_t ghost_args[MAX_GHOSTS];
+
     for (int i = 0; i < game_board->n_ghosts; i++) {
         ghost_args[i].board = game_board;
         ghost_args[i].ghost_index = i;
-    }
-    
-    draw_thread_args_t draw_args = {
-        .board = game_board
-    };
-    
-    // Criar thread do Pacman
-    if (pthread_create(&pacman_tid, NULL, pacman_thread_fn, &pacman_args) != 0) {
-        return QUIT_GAME;
-    }
-    
-    // Criar threads dos monstros
-    for (int i = 0; i < game_board->n_ghosts; i++) {
+
         if (pthread_create(&ghost_tids[i], NULL, ghost_thread_fn, &ghost_args[i]) != 0) {
+            fprintf(stderr, "Erro ao criar thread do fantasma %d\n", i);
             game_running = 0;
             break;
         }
     }
-    
-    // Criar thread de desenho
-    if (pthread_create(&draw_tid, NULL, draw_thread_fn, &draw_args) != 0) {
+
+
+    session_manager_args_t session_args = {
+        .board = game_board,
+        .fd_notif = s->fd_notif,
+        .game_running_ptr = &game_running
+    };
+
+    if (pthread_create(&session_tid, NULL, session_manager_thread_fn, &session_args) != 0) {
+        fprintf(stderr, "Erro ao criar thread gestora da sessão\n");
         game_running = 0;
     }
-    
-    // Espera pela conclusão da thread do Pacman
+
     pthread_join(pacman_tid, NULL);
-    
-    // Espera pela conclusão das threads dos fantasmas
+
     for (int i = 0; i < game_board->n_ghosts; i++) {
         pthread_join(ghost_tids[i], NULL);
     }
-    
-    // Espera pela conclusão da thread de desenho
-    pthread_join(draw_tid, NULL);
-    
-    // Desenho final
-    screen_refresh(game_board, DRAW_MENU);
-    
+
+    pthread_join(session_tid, NULL);
+
     return game_result;
 }
 
 int main(int argc, char** argv) {
 
-    if (argc != 2) {        //argc = numero de argumentos passados; se receber mais argumentos do que pacman e levels dá erro
+    if (argc != 4) {   // agora recebe levels_dir, max_games, fifo_registo
         return 1;
     }
 
-    const char *levels_dir = argv[1];       //guarda a diretoria dos levels em levels_dir
-    srand((unsigned int)time(NULL));        //gerador de numeros aleatorios
+    const char *levels_dir = argv[1];
+    const char *fifo_registo = argv[3];
+
+    srand((unsigned int)time(NULL));
 
     open_debug_file("debug.log");
-    terminal_init();
-    
-    // Inicialização do estado do jogo
-    int accumulated_points = 0;
-    bool end_game = false;
-    board_t game_board;
-    memset(&game_board, 0, sizeof(game_board));     //incializa a estrutura do board a 0
-    DIR *directory = opendir(levels_dir);
 
-    if (directory == NULL){
+    // criar fifo de registo
+    mkfifo(fifo_registo, 0666);
+    int fd_registo = open(fifo_registo, O_RDONLY);
+    if (fd_registo < 0) {
         return 1;
     }
 
-    char caminho[1024];     //caminho ou buffer para guardar o path completo do level com espaço de 1024 para evitar overflow
+    // esperar pedido de conexão
+    connect_msg_t conn;
+    int n = read(fd_registo, &conn, sizeof(conn));
+    close(fd_registo);
+
+    if (n != sizeof(conn)) {
+        return 1;
+    }
+
+    // abrir fifos do cliente
+    int fd_pedidos = open(conn.req_pipe, O_RDONLY);
+    int fd_notif   = open(conn.notif_pipe, O_WRONLY);
+
+    if (fd_pedidos < 0 || fd_notif < 0) {
+        return 1;
+    }
+
+    // enviar resposta ao cliente
+    connect_reply_t reply;
+    reply.op_code = 1;
+    reply.result = 0;
+    write(fd_notif, &reply, sizeof(reply));
+
+    // sessão
+    Session s;
+    memset(&s, 0, sizeof(s));
+    s.fd_pedidos = fd_pedidos;
+    s.fd_notif = fd_notif;
+
+    int accumulated_points = 0;
+    bool end_game = false;
+
+    DIR *directory = opendir(levels_dir);
+    if (directory == NULL) {
+        return 1;
+    }
+
+    char caminho[1024];
     struct dirent *entry;
     int level_number = 1;
 
-    // Processa todos os níveis na diretoria
+    // igual ao teu código original, mas sem ncurses
     while (!end_game && (entry = readdir(directory)) != NULL) {
-        // Ignora entradas especiais do sistema de ficheiros
+
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
             continue;
 
-        if (!strstr(entry->d_name, ".lvl"))         //se o ficheiro nao for .lvl 
+        if (!strstr(entry->d_name, ".lvl"))
             continue;
 
-        if (level_number > MAX_LEVELS) {
+        if (level_number > MAX_LEVELS)
             break;
-        }
-            
-        snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);     //cria o path completo do level
 
-        // Carrega e processa o ficheiro do nível
+        snprintf(caminho, sizeof(caminho), "%s/%s", levels_dir, entry->d_name);
+
+        // carregar nível
         parse_level_file_posix(caminho, levels_dir);
-        parser_apply_to_board(&game_board);
-        
-        snprintf(game_board.level_name, sizeof(game_board.level_name), "Level %d", level_number);
-        
-        load_level(&game_board, accumulated_points);
+        parser_apply_to_board(&s.board);
 
-        draw_board(&game_board, DRAW_MENU);
-        refresh_screen();
+        snprintf(s.board.level_name, sizeof(s.board.level_name), "Level %d", level_number);
 
-        // Loop principal de cada nível
-        while (true) {
-            int result = play_board(&game_board);
+        load_level(&s.board, accumulated_points);
 
+        // Enviar tabuleiro inicial ao cliente
+        {
+            update_header_t h;
+            h.op_code = OP_CODE_BOARD;
+            h.width = s.board.width;
+            h.height = s.board.height;
+            h.tempo = s.board.tempo;
+            h.victory = 0;
+            h.game_over = 0;
+            h.accumulated_points = s.board.pacmans[0].points;
 
-            // Pacman chegou ao portal - avança para próximo nível
-            if (result == NEXT_LEVEL) {           
-            screen_refresh(&game_board, DRAW_WIN);
-            sleep_ms(game_board.tempo);
-            accumulated_points = game_board.pacmans[0].points;
-            print_board(&game_board);
-            unload_level(&game_board);
-            level_number++;
-            break;
+            write(s.fd_notif, &h, sizeof(h));
+
+            int total = s.board.width * s.board.height;
+            char *buf = malloc(total);
+
+            for (int i = 0; i < total; i++) {
+                buf[i] = s.board.board[i].content;
+            }
+
+            write(s.fd_notif, buf, total);
+            free(buf);
         }
 
-            // Pacman morreu
-            if (result == DEAD_PACMAN) {
-                
-                screen_refresh(&game_board, DRAW_GAME_OVER);
-                sleep_ms(game_board.tempo);
-                accumulated_points = game_board.pacmans[0].points;
-                print_board(&game_board);
-                unload_level(&game_board);
-                end_game = true;
-                break;
-            }
+        // jogar nível (versão servidor)
+        int result = play_board_server(&s);
 
-            // Utilizador saiu do jogo
-            if (result == QUIT_GAME) {
-                
-                screen_refresh(&game_board, DRAW_GAME_OVER);
-                sleep_ms(game_board.tempo);
-                accumulated_points = game_board.pacmans[0].points;
-                print_board(&game_board);
-                unload_level(&game_board);
-                end_game = true;
-                break;
-            }
 
-            accumulated_points = game_board.pacmans[0].points;
+        // atualizar pontos
+        accumulated_points = s.board.pacmans[0].points;
+
+        // Enviar mensagem de disconnect ao cliente
+        char d = OP_CODE_DISCONNECT;
+        write(s.fd_notif, &d, sizeof(d));
+        
+        unload_level(&s.board);
+
+        if (result == NEXT_LEVEL) {
+            level_number++;
+            continue;
+        }
+
+        if (result == DEAD_PACMAN || result == QUIT_GAME) {
+            end_game = true;
+            break;
         }
     }
-    
 
-    
     closedir(directory);
-    sleep_ms(1000);  // 1 segundo
-    terminal_cleanup();
+
+    close(fd_pedidos);
+    close(fd_notif);
+
     close_debug_file();
+    unlink(fifo_registo);
 
     return 0;
 }
