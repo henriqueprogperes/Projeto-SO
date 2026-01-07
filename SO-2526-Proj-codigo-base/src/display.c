@@ -63,7 +63,7 @@ void draw_board(board_t* board, int mode) {
         break;
 
     case DRAW_MENU:
-        mvprintw(1, 0, "Level: %s | Use W/A/S/D to move | Q to quit | G to quicksave ",
+        mvprintw(1, 0, "Level: %s | Use W/A/S/D to move | Q to quit ",
                  board->level_name);
         break;
     }
@@ -167,8 +167,8 @@ char get_input() {
         case 'A':
         case 'D':
         case 'Q':
-        case 'G':     // <---- ADICIONADO AQUI PARA SUPORTAR BACKUP
-            return (char)ch;
+        //case 'G':     // <---- ADICIONADO AQUI PARA SUPORTAR BACKUP
+            //return (char)ch;
         
         default:
             return '\0';

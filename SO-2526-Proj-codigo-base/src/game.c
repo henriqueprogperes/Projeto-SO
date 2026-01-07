@@ -159,15 +159,15 @@ void* pacman_thread_fn(void* arg) {
             }
             
             // Comando G para criar backup
-            if (play->command == 'G') {
-                if (backup_control == 0) {
-                    game_result = CREATE_BACKUP;
-                    game_running = 0;
-                    pthread_mutex_unlock(&trinco);
-                    break;
-                }
+            // if (play->command == 'G') {
+            //     if (backup_control == 0) {
+            //         game_result = CREATE_BACKUP;
+            //         game_running = 0;
+            //         pthread_mutex_unlock(&trinco);
+            //         break;
+            //     }
                 
-            }
+            // }
         } else {
             // Pacman automático - segue movimentos pré-definidos
             play = &pacman->moves[pacman->current_move % pacman->n_moves];
