@@ -38,6 +38,10 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
         return 1;
     }
 
+    // Guardar os paths na sessão
+    strncpy(session.req_pipe_path, req_pipe_path, MAX_PIPE_PATH_LENGTH);
+    strncpy(session.notif_pipe_path, notif_pipe_path, MAX_PIPE_PATH_LENGTH);
+
     // 1. Abrir FIFO do servidor primeiro
     int server_fd = open(server_pipe_path, O_WRONLY);
     if (server_fd < 0) {
@@ -60,32 +64,43 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
     }
     close(server_fd);
 
-    // 3. Agora o servidor já abriu notif_pipe → agora podemos abrir O_RDONLY
-    int notif_fd = open(notif_pipe_path, O_RDONLY);
-    if (notif_fd < 0) {
-        unlink(req_pipe_path);
-        unlink(notif_pipe_path);
-        return 1;
-    }
+    printf("Mensagem enviada, a aguardar servidor abrir FIFOs...\n");
 
-    connect_reply_t reply;
-    if (read(notif_fd, &reply, sizeof(reply)) != sizeof(reply)) {
-        close(notif_fd);
-        unlink(req_pipe_path);
-        unlink(notif_pipe_path);
-        return 1;
-    }
-
-    if (reply.result != 0) {
-        close(notif_fd);
-        unlink(req_pipe_path);
-        unlink(notif_pipe_path);
-        return 1;
-    }
-
-    // 4. Depois disto, abrir req_pipe
+    // 3. Abrir req_pipe em O_WRONLY (bloqueante até servidor abrir O_RDONLY)
     int req_fd = open(req_pipe_path, O_WRONLY);
     if (req_fd < 0) {
+        unlink(req_pipe_path);
+        unlink(notif_pipe_path);
+        return 1;
+    }
+
+    printf("req_pipe aberto\n");
+
+    // 4. Abrir notif_pipe em O_RDONLY (bloqueante até servidor abrir O_WRONLY)
+    int notif_fd = open(notif_pipe_path, O_RDONLY);
+    if (notif_fd < 0) {
+        close(req_fd);
+        unlink(req_pipe_path);
+        unlink(notif_pipe_path);
+        return 1;
+    }
+
+    printf("notif_pipe aberto\n");
+
+    // 5. Ler resposta do servidor
+    connect_reply_t reply;
+    if (read(notif_fd, &reply, sizeof(reply)) != sizeof(reply)) {
+        close(req_fd);
+        close(notif_fd);
+        unlink(req_pipe_path);
+        unlink(notif_pipe_path);
+        return 1;
+    }
+
+    printf("Resposta recebida: result=%d\n", reply.result);
+
+    if (reply.result != 0) {
+        close(req_fd);
         close(notif_fd);
         unlink(req_pipe_path);
         unlink(notif_pipe_path);
@@ -95,6 +110,8 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
     session.req_pipe = req_fd;
     session.notif_pipe = notif_fd;
     session.id = 1;
+
+    printf("Ligação estabelecida com sucesso!\n");
 
     return 0;
 }

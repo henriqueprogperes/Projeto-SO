@@ -404,17 +404,25 @@ int main(int argc, char** argv) {
 
     open_debug_file("debug.log");
 
+    printf("Servidor: a criar FIFO de registo %s\n", fifo_registo);
+
     // criar fifo de registo (ignorar EEXIST)
     if (mkfifo(fifo_registo, 0666) < 0) {
         if (errno != EEXIST) {
+            perror("Erro ao criar FIFO de registo");
             return 1;
         }
     }
 
+    printf("Servidor: a abrir FIFO de registo para leitura...\n");
+
     int fd_registo = open(fifo_registo, O_RDONLY);
     if (fd_registo < 0) {
+        perror("Erro ao abrir FIFO de registo");
         return 1;
     }
+
+    printf("Servidor: FIFO de registo aberto, a aguardar cliente...\n");
 
     // esperar pedido de conexão
     connect_msg_t conn;
@@ -422,21 +430,37 @@ int main(int argc, char** argv) {
     close(fd_registo);
 
     if (n != sizeof(conn)) {
+        printf("Servidor: erro ao ler mensagem de conexão (lidos %d bytes)\n", n);
         return 1;
     }
+
+    printf("Servidor: pedido de conexão recebido\n");
+    printf("  req_pipe: %s\n", conn.req_pipe);
+    printf("  notif_pipe: %s\n", conn.notif_pipe);
 
     // validar op_code mínimo (inputs perfeitos, mas fazemos esta checagem simples)
     if (conn.op_code != OP_CODE_CONNECT) {
+        printf("Servidor: op_code inválido: %d\n", conn.op_code);
         return 1;
     }
 
-    // abrir fifos do cliente
+    // abrir fifos do cliente NA ORDEM CORRETA
+    printf("Servidor: a abrir req_pipe...\n");
     int fd_pedidos = open(conn.req_pipe, O_RDONLY);
-    int fd_notif   = open(conn.notif_pipe, O_WRONLY);
-
-    if (fd_pedidos < 0 || fd_notif < 0) {
+    if (fd_pedidos < 0) {
+        perror("Erro ao abrir req_pipe");
         return 1;
     }
+
+    printf("Servidor: req_pipe aberto, a abrir notif_pipe...\n");
+    int fd_notif   = open(conn.notif_pipe, O_WRONLY);
+    if (fd_notif < 0) {
+        perror("Erro ao abrir notif_pipe");
+        close(fd_pedidos);
+        return 1;
+    }
+
+    printf("Servidor: FIFOs abertos com sucesso\n");
 
     // enviar resposta ao cliente
     connect_reply_t reply;
@@ -448,6 +472,8 @@ int main(int argc, char** argv) {
         close(fd_notif);
         return 1;
     }
+
+    printf("Servidor: resposta enviada ao cliente\n");
 
     // sessão
     Session s;
