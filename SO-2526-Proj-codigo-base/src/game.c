@@ -1,4 +1,4 @@
-//game.c
+// game.c
 
 #include "board.h"
 #include "display.h"
@@ -12,8 +12,9 @@
 #include <sys/stat.h>
 #include <parser.h>
 #include <sys/wait.h>
-#include "parser.h"
 #include <pthread.h>
+#include <errno.h>
+#include <stdbool.h>
 #include "protocol.h"
 
 #define CONTINUE_PLAY 0
@@ -21,10 +22,6 @@
 #define QUIT_GAME 2
 #define CREATE_BACKUP 4
 #define MAX_SIZE_COMMAND 256
-#define OP_CODE_PLAY 3
-#define OP_CODE_CONNECT 1
-#define OP_CODE_DISCONNECT 2
-
 
 // Sincronização entre threads
 pthread_mutex_t trinco = PTHREAD_MUTEX_INITIALIZER;
@@ -33,26 +30,26 @@ static int game_result = CONTINUE_PLAY;
 
 static void parse_level_file_posix(const char *path, const char *levels_dir) {
 
-    int fd = open(path, O_RDONLY);      //abre o ficheiro em Read Only
+    int fd = open(path, O_RDONLY);      // abre o ficheiro em Read Only
 
     if (fd < 0) return;
 
     char buf[4096];
     char line[MAX_SIZE_COMMAND];
-    size_t line_len = 0;        //guarda o tamanho da linha lida
+    size_t line_len = 0;        // guarda o tamanho da linha lida
 
-    ssize_t nread;              //número de bytes lidos
+    ssize_t nread;              // número de bytes lidos
     parser_reset();
 
     while ((nread = read(fd, buf, sizeof(buf))) > 0) {
         for (ssize_t i = 0; i < nread; i++) {
             char c = buf[i];
             if (c == '\r') continue;
-            if (c == '\n') {        //verifica se é nova linha, se for o caso, termina a string e chama o parser
+            if (c == '\n') {        // nova linha -> termina a string e chama o parser
                 line[line_len] = '\0';
                 parse_line(line, levels_dir);
                 line_len = 0;
-            } else {                //senão, adiciona o caracter ao buffer da linha
+            } else {                // adiciona o caracter ao buffer da linha
                 if (line_len + 1 < sizeof(line)) {
                     line[line_len++] = c;
                 }
@@ -86,8 +83,6 @@ typedef struct {
     int* game_running_ptr; // ponteiro para a flag global
 } session_manager_args_t;
 
-
-
 typedef struct {
     board_t board;
     int fd_pedidos;
@@ -96,6 +91,9 @@ typedef struct {
 } Session;
 
 
+/* Versão simples usando apenas read() para detetar EOF.
+   Quando o cliente fecha o FIFO, a próxima read() devolve 0 (EOF)
+   e tratamos isso como desconexão. */
 void* pacman_thread_fn(void* arg) {
     pacman_thread_args_t* args = (pacman_thread_args_t*)arg;
     board_t* board = args->board;
@@ -104,18 +102,6 @@ void* pacman_thread_fn(void* arg) {
 
     while (game_running) {
         command_t* play;
-
-        // verificar se o cliente fechou o FIFO
-        char tmp;
-        ssize_t test = read(fd_pedidos, &tmp, 0);
-        if (test == 0) {
-            pthread_mutex_lock(&trinco);
-            game_result = QUIT_GAME;
-            game_running = 0;
-            pthread_mutex_unlock(&trinco);
-            break;
-        }
-
 
         pthread_mutex_lock(&trinco);
 
@@ -134,11 +120,11 @@ void* pacman_thread_fn(void* arg) {
         if (pacman->n_moves == 0) {
             pthread_mutex_unlock(&trinco);
 
-            // Ler comando do FIFO
-            play_msg_t msg;
-            ssize_t n = read(fd_pedidos, &msg, sizeof(msg));
+            // Ler primeiro o op_code (bloqueante)
+            char op;
+            ssize_t n = read(fd_pedidos, &op, 1);
 
-            // Cliente fechou FIFO
+            // Cliente fechou FIFO (EOF)
             if (n == 0) {
                 pthread_mutex_lock(&trinco);
                 game_result = QUIT_GAME;
@@ -147,14 +133,34 @@ void* pacman_thread_fn(void* arg) {
                 break;
             }
 
-            // Erro ou nada para ler
+            // Erro temporário
             if (n < 0) {
                 sleep_ms(10);
                 continue;
             }
 
-            // Comando inválido
-            if (msg.op_code != OP_CODE_PLAY) {
+            // Tratar disconnect imediato
+            if (op == OP_CODE_DISCONNECT) {
+                pthread_mutex_lock(&trinco);
+                game_result = QUIT_GAME;
+                game_running = 0;
+                pthread_mutex_unlock(&trinco);
+                break;
+            }
+
+            // Esperamos um OP_CODE_PLAY
+            if (op != OP_CODE_PLAY) {
+                // comando desconhecido, ignorar e continuar
+                sleep_ms(10);
+                continue;
+            }
+
+            // ler o resto da mensagem PLAY (neste protocolo só há um char command)
+            play_msg_t msg;
+            msg.op_code = op;
+            ssize_t r = read(fd_pedidos, &msg.command, sizeof(msg.command));
+            if (r <= 0) {
+                // erro a ler comando, tentar novamente
                 sleep_ms(10);
                 continue;
             }
@@ -267,7 +273,7 @@ void* session_manager_thread_fn(void* arg) {
 
         // Construir header da mensagem
         update_header_t h;
-        h.op_code = 4;
+        h.op_code = OP_CODE_BOARD;
         h.width = board->width;
         h.height = board->height;
         h.tempo = board->tempo;
@@ -283,10 +289,15 @@ void* session_manager_thread_fn(void* arg) {
             break;
         }
 
-
         // Enviar conteúdo do tabuleiro
         int total = board->width * board->height;
         char* buf = malloc(total);
+        if (!buf) {
+            // falha de memória (muito improvável em testes), terminar
+            game_running = 0;
+            pthread_mutex_unlock(&trinco);
+            break;
+        }
 
         for (int i = 0; i < total; i++) {
             buf[i] = board->board[i].content;
@@ -325,6 +336,8 @@ int play_board_server(Session *s) {
     pthread_t pacman_tid;
     pthread_t ghost_tids[MAX_GHOSTS];
     pthread_t session_tid;
+    int created_ghosts = 0;
+    int session_created = 0;
 
     pacman_thread_args_t pacman_args = {
         .board = game_board,
@@ -338,7 +351,6 @@ int play_board_server(Session *s) {
         return QUIT_GAME;
     }
 
-
     ghost_thread_args_t ghost_args[MAX_GHOSTS];
 
     for (int i = 0; i < game_board->n_ghosts; i++) {
@@ -350,9 +362,9 @@ int play_board_server(Session *s) {
             game_running = 0;
             break;
         }
+        created_ghosts++;
     }
-
-
+    
     session_manager_args_t session_args = {
         .board = game_board,
         .fd_notif = s->fd_notif,
@@ -362,15 +374,19 @@ int play_board_server(Session *s) {
     if (pthread_create(&session_tid, NULL, session_manager_thread_fn, &session_args) != 0) {
         fprintf(stderr, "Erro ao criar thread gestora da sessão\n");
         game_running = 0;
+    } else {
+        session_created = 1;
     }
 
     pthread_join(pacman_tid, NULL);
 
-    for (int i = 0; i < game_board->n_ghosts; i++) {
+    for (int i = 0; i < created_ghosts; i++) {
         pthread_join(ghost_tids[i], NULL);
     }
 
-    pthread_join(session_tid, NULL);
+    if (session_created) {
+        pthread_join(session_tid, NULL);
+    }
 
     return game_result;
 }
@@ -388,8 +404,13 @@ int main(int argc, char** argv) {
 
     open_debug_file("debug.log");
 
-    // criar fifo de registo
-    mkfifo(fifo_registo, 0666);
+    // criar fifo de registo (ignorar EEXIST)
+    if (mkfifo(fifo_registo, 0666) < 0) {
+        if (errno != EEXIST) {
+            return 1;
+        }
+    }
+
     int fd_registo = open(fifo_registo, O_RDONLY);
     if (fd_registo < 0) {
         return 1;
@@ -404,6 +425,11 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // validar op_code mínimo (inputs perfeitos, mas fazemos esta checagem simples)
+    if (conn.op_code != OP_CODE_CONNECT) {
+        return 1;
+    }
+
     // abrir fifos do cliente
     int fd_pedidos = open(conn.req_pipe, O_RDONLY);
     int fd_notif   = open(conn.notif_pipe, O_WRONLY);
@@ -414,9 +440,14 @@ int main(int argc, char** argv) {
 
     // enviar resposta ao cliente
     connect_reply_t reply;
-    reply.op_code = 1;
+    reply.op_code = OP_CODE_CONNECT;
     reply.result = 0;
-    write(fd_notif, &reply, sizeof(reply));
+    if (write(fd_notif, &reply, sizeof(reply)) != (ssize_t)sizeof(reply)) {
+        // cliente fechou ou erro -> terminar
+        close(fd_pedidos);
+        close(fd_notif);
+        return 1;
+    }
 
     // sessão
     Session s;
@@ -429,6 +460,8 @@ int main(int argc, char** argv) {
 
     DIR *directory = opendir(levels_dir);
     if (directory == NULL) {
+        close(fd_pedidos);
+        close(fd_notif);
         return 1;
     }
 
@@ -469,22 +502,36 @@ int main(int argc, char** argv) {
             h.game_over = 0;
             h.accumulated_points = s.board.pacmans[0].points;
 
-            write(s.fd_notif, &h, sizeof(h));
+            if (write(s.fd_notif, &h, sizeof(h)) != (ssize_t)sizeof(h)) {
+                // cliente fechou -> terminar sessão
+                unload_level(&s.board);
+                end_game = true;
+                break;
+            }
 
             int total = s.board.width * s.board.height;
             char *buf = malloc(total);
+            if (!buf) {
+                unload_level(&s.board);
+                end_game = true;
+                break;
+            }
 
             for (int i = 0; i < total; i++) {
                 buf[i] = s.board.board[i].content;
             }
 
-            write(s.fd_notif, buf, total);
+            if (write(s.fd_notif, buf, total) != (ssize_t)total) {
+                free(buf);
+                unload_level(&s.board);
+                end_game = true;
+                break;
+            }
             free(buf);
         }
 
         // jogar nível (versão servidor)
         int result = play_board_server(&s);
-
 
         // atualizar pontos
         accumulated_points = s.board.pacmans[0].points;

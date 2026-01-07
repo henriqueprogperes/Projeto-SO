@@ -38,8 +38,7 @@ $(BIN_DIR)/$(TARGET): $(OBJS) | folders
 # run the program
 LEVELS_DIR ?= levels
 run: pacmanist
-	@./$(BIN_DIR)/$(TARGET) $(LEVELS_DIR)
-
+	@./$(BIN_DIR)/$(TARGET) $(LEVELS_DIR) $(MAX_GAMES) $(FIFO_NAME)
 # Create folders
 folders:
 	mkdir -p $(OBJ_DIR)
