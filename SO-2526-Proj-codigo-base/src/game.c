@@ -21,9 +21,7 @@
 #define CREATE_BACKUP 4
 #define MAX_SIZE_COMMAND 256
 
-// Controlo do sistema de backup
-static int backup_control = 0;
-static int backup_used = 0;
+
 
 // Sincronização entre threads
 pthread_mutex_t trinco = PTHREAD_MUTEX_INITIALIZER;
@@ -158,16 +156,6 @@ void* pacman_thread_fn(void* arg) {
                 break;
             }
             
-            // Comando G para criar backup
-            // if (play->command == 'G') {
-            //     if (backup_control == 0) {
-            //         game_result = CREATE_BACKUP;
-            //         game_running = 0;
-            //         pthread_mutex_unlock(&trinco);
-            //         break;
-            //     }
-                
-            // }
         } else {
             // Pacman automático - segue movimentos pré-definidos
             play = &pacman->moves[pacman->current_move % pacman->n_moves];
@@ -383,75 +371,6 @@ int main(int argc, char** argv) {
         while (true) {
             int result = play_board(&game_board);
 
-            // Sistema de backup usando fork
-            if (result == CREATE_BACKUP) {
-                backup_control = 1;
-                backup_used = 0;
-                
-                while (true) {
-                    pid_t pid = fork();
-                    
-                    if (pid < 0) {
-                        break;
-                    }
-                    
-                    // Processo filho continua o jogo
-                    if (pid == 0) {
-                        break;
-                    }
-                    // Processo pai aguarda pelo filho
-                    else {
-                        int status;
-                        waitpid(pid, &status, 0);
-                        
-                        if (WIFEXITED(status)) {
-                            int exit_code = WEXITSTATUS(status);
-                            
-                            // Filho terminou por quit
-                            if (exit_code == 2) {
-                                screen_refresh(&game_board, DRAW_GAME_OVER);
-                                sleep_ms(game_board.tempo);
-                                accumulated_points = game_board.pacmans[0].points;
-                                print_board(&game_board);
-                                unload_level(&game_board);
-                                end_game = true;
-                                break;
-                            }
-                            
-                            // Filho completou o nível
-                            if (exit_code == 3) {
-                                screen_refresh(&game_board, DRAW_WIN);
-                                sleep_ms(game_board.tempo);
-                                accumulated_points = game_board.pacmans[0].points;
-                                print_board(&game_board);
-                                unload_level(&game_board);
-                                end_game = true;
-                                break;
-                            }
-                            
-                            // Gestão de uso do backup
-                            if (backup_used == 0) {
-                                backup_used = 1;
-                                draw_board(&game_board, DRAW_MENU);
-                                refresh_screen();
-                                backup_control = 0; 
-                                break;
-                            } else {
-                                screen_refresh(&game_board, DRAW_GAME_OVER);
-                                sleep_ms(game_board.tempo);
-                                accumulated_points = game_board.pacmans[0].points;
-                                print_board(&game_board);
-                                unload_level(&game_board);
-                                end_game = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-                
-                if (end_game) break;
-                continue;
-            }
 
             // Pacman chegou ao portal - avança para próximo nível
             if (result == NEXT_LEVEL) {           
@@ -466,12 +385,6 @@ int main(int argc, char** argv) {
 
             // Pacman morreu
             if (result == DEAD_PACMAN) {
-                // Processo filho termina com código específico
-                if (backup_control == 1) {
-                    screen_refresh(&game_board, DRAW_GAME_OVER);
-                    sleep_ms(game_board.tempo);
-                    _exit(0);
-                }
                 
                 screen_refresh(&game_board, DRAW_GAME_OVER);
                 sleep_ms(game_board.tempo);
@@ -484,12 +397,6 @@ int main(int argc, char** argv) {
 
             // Utilizador saiu do jogo
             if (result == QUIT_GAME) {
-                // Processo filho termina com código específico
-                if (backup_control == 1) {
-                    screen_refresh(&game_board, DRAW_GAME_OVER);
-                    sleep_ms(game_board.tempo);
-                    _exit(2);
-                }
                 
                 screen_refresh(&game_board, DRAW_GAME_OVER);
                 sleep_ms(game_board.tempo);
@@ -504,10 +411,7 @@ int main(int argc, char** argv) {
         }
     }
     
-    // Processo filho termina com sucesso de nível
-    if (backup_control == 1 && !end_game) {
-        _exit(3);
-    }
+
     
     closedir(directory);
     sleep_ms(1000);  // 1 segundo
