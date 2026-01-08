@@ -100,6 +100,8 @@ void* pacman_thread_fn(void* arg) {
     pacman_t* pacman = &board->pacmans[args->pacman_index];
     int fd_pedidos = args->fd_pedidos;
 
+    printf("DEBUG: Pacman thread iniciada. n_moves=%d\n", pacman->n_moves);
+
     while (game_running) {
         command_t* play;
 
@@ -190,7 +192,27 @@ void* pacman_thread_fn(void* arg) {
 
         } else {
             // Pacman automático
+
+            // 1) respeitar PASSO (espera inicial)
+            if (pacman->waiting > 0) {
+                pacman->waiting--;
+                pthread_mutex_unlock(&trinco);
+
+                if (board->tempo > 0) sleep_ms(board->tempo);
+                else sleep_ms(10);
+
+                continue;
+            }
+
+            // 2) escolher comando e garantir turns_left inicializado
             play = &pacman->moves[pacman->current_move % pacman->n_moves];
+            if (play->turns_left <= 0) {
+                play->turns_left = (play->turns > 0) ? play->turns : 1;
+            }
+
+            fprintf(stderr, "DEBUG: automatic move index=%d total=%d cmd='%c'\n",
+                    pacman->current_move, pacman->n_moves, play->command);
+
             pacman->current_move++;
         }
 
@@ -516,6 +538,7 @@ int main(int argc, char** argv) {
         snprintf(s.board.level_name, sizeof(s.board.level_name), "Level %d", level_number);
 
         load_level(&s.board, accumulated_points);
+        fprintf(stderr, "DEBUG: after load_level: pacman[0].n_moves=%d alive=%d\n", s.board.pacmans[0].n_moves, s.board.pacmans[0].alive);
 
         // Enviar tabuleiro inicial ao cliente
         {
@@ -562,10 +585,44 @@ int main(int argc, char** argv) {
         // atualizar pontos
         accumulated_points = s.board.pacmans[0].points;
 
-        // Enviar mensagem de disconnect ao cliente
-        char d = OP_CODE_DISCONNECT;
-        write(s.fd_notif, &d, sizeof(d));
-        
+        // Enviar estado final do nível ao cliente (mantendo o protocolo)
+        {
+            update_header_t h;
+            h.op_code = OP_CODE_BOARD;
+            h.width = s.board.width;
+            h.height = s.board.height;
+            h.tempo = s.board.tempo;
+            h.victory = (result == NEXT_LEVEL) ? 1 : 0;
+            h.game_over = (result == DEAD_PACMAN || result == QUIT_GAME) ? 1 : 0;
+            h.accumulated_points = accumulated_points;
+
+            // header
+            if (write(s.fd_notif, &h, sizeof(h)) != (ssize_t)sizeof(h)) {
+                // cliente fechou -> terminar
+                unload_level(&s.board);
+                end_game = true;
+                break;
+            }
+
+            // board
+            int total = s.board.width * s.board.height;
+            char *buf = malloc(total);
+            if (!buf) {
+                unload_level(&s.board);
+                end_game = true;
+                break;
+            }
+            for (int i = 0; i < total; i++) buf[i] = s.board.board[i].content;
+
+            if (write(s.fd_notif, buf, total) != (ssize_t)total) {
+                free(buf);
+                unload_level(&s.board);
+                end_game = true;
+                break;
+            }
+            free(buf);
+        }
+
         unload_level(&s.board);
 
         if (result == NEXT_LEVEL) {
@@ -580,6 +637,21 @@ int main(int argc, char** argv) {
     }
 
     closedir(directory);
+
+    // Se terminou porque acabaram os níveis (e não por morte/quit), notificar fim do jogo
+    if (!end_game) {
+        update_header_t h;
+        h.op_code = OP_CODE_BOARD;
+        h.width = 0;
+        h.height = 0;
+        h.tempo = 0;
+        h.victory = 1;      // vitória global (acabou níveis)
+        h.game_over = 1;    // terminar cliente
+        h.accumulated_points = accumulated_points;
+
+        (void)write(fd_notif, &h, sizeof(h));
+        // sem tabuleiro (width*height == 0)
+    }
 
     close(fd_pedidos);
     close(fd_notif);

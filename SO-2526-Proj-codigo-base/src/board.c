@@ -79,7 +79,7 @@ int move_pacman(board_t* board, int pacman_index, command_t* command) {
             break;
         case 'T': // Wait
             if (command->turns_left == 1) {
-                pac->current_move += 1; // move on
+                //pac->current_move += 1; // move on
                 command->turns_left = command->turns;
             }
             else command->turns_left -= 1;
@@ -89,7 +89,7 @@ int move_pacman(board_t* board, int pacman_index, command_t* command) {
     }
 
     // Logic for the WASD movement
-    pac->current_move+=1;
+    //pac->current_move+=1;
 
     // Check boundaries
     if (!is_valid_position(board, new_x, new_y)) {
