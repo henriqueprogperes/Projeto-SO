@@ -23,7 +23,6 @@ struct Session {
 
 static struct Session session = {.id = -1};
 int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char const *server_pipe_path) {
-    printf("entrei aqui\n");
     if (!req_pipe_path || !notif_pipe_path || !server_pipe_path)
         return 1;
 
@@ -64,8 +63,6 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
     }
     close(server_fd);
 
-    printf("Mensagem enviada, a aguardar servidor abrir FIFOs...\n");
-
     // 3. Abrir req_pipe em O_WRONLY (bloqueante até servidor abrir O_RDONLY)
     int req_fd = open(req_pipe_path, O_WRONLY);
     if (req_fd < 0) {
@@ -74,7 +71,6 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
         return 1;
     }
 
-    printf("req_pipe aberto\n");
 
     // 4. Abrir notif_pipe em O_RDONLY (bloqueante até servidor abrir O_WRONLY)
     int notif_fd = open(notif_pipe_path, O_RDONLY);
@@ -85,8 +81,6 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
         return 1;
     }
 
-    printf("notif_pipe aberto\n");
-
     // 5. Ler resposta do servidor
     connect_reply_t reply;
     if (read(notif_fd, &reply, sizeof(reply)) != sizeof(reply)) {
@@ -96,8 +90,6 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
         unlink(notif_pipe_path);
         return 1;
     }
-
-    printf("Resposta recebida: result=%d\n", reply.result);
 
     if (reply.result != 0) {
         close(req_fd);
@@ -110,8 +102,6 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
     session.req_pipe = req_fd;
     session.notif_pipe = notif_fd;
     session.id = 1;
-
-    printf("Ligação estabelecida com sucesso!\n");
 
     return 0;
 }
