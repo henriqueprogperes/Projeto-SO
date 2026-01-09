@@ -26,9 +26,12 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
     if (!req_pipe_path || !notif_pipe_path || !server_pipe_path)
         return 1;
 
+    //Apagar FIFOs antigos se existirem
     unlink(req_pipe_path);
     unlink(notif_pipe_path);
 
+
+    //Criar os FIFOS do cliente
     if (mkfifo(req_pipe_path, 0666) < 0)
         return 1;
 
@@ -41,7 +44,7 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
     strncpy(session.req_pipe_path, req_pipe_path, MAX_PIPE_PATH_LENGTH);
     strncpy(session.notif_pipe_path, notif_pipe_path, MAX_PIPE_PATH_LENGTH);
 
-    // 1. Abrir FIFO do servidor primeiro
+    // 1. Abrir FIFO do servidor primeiro, só passamos desta fase quando o servidor abrir o FIFO em O_RDONLY
     int server_fd = open(server_pipe_path, O_WRONLY);
     if (server_fd < 0) {
         unlink(req_pipe_path);
@@ -109,46 +112,46 @@ int pacman_connect(char const *req_pipe_path, char const *notif_pipe_path, char 
 
 
 int pacman_play(char command) {
-    /* Verificar sessão activa */
+    //Verificar sessão activa 
     if (session.id == -1) {
         return -1;
     }
 
-    /* Construir mensagem PLAY conforme protocol.h */
+    // Construir mensagem PLAY conforme protocol.h
     play_msg_t msg;
     memset(&msg, 0, sizeof(msg));
     msg.op_code = OP_CODE_PLAY;
     msg.command = (char)command;
 
-    /* Enviar mensagem pelo FIFO de pedidos */
+    // Enviar mensagem pelo FIFO de pedidos 
     ssize_t w = write(session.req_pipe, &msg, sizeof(msg));
     if (w != (ssize_t)sizeof(msg)) {
-        /* Escrita falhou (por exemplo EPIPE se o servidor fechou) */
+        // Escrita falhou (por exemplo se o servidor fechou)
         return -1;
     }
 
-    /* Sucesso */
+    // Sucesso
     return 0;
 }
 
 
 int pacman_disconnect() {
-    /* Se não houver sessão ativa, sinaliza erro */
+    // Se não houver sessão ativa, sinaliza erro
     if (session.id == -1) {
         return 1;
     }
 
-    /* Enviar pedido de desconexão pelo FIFO de pedidos */
+    // Enviar pedido de desconexão pelo FIFO de pedidos
     char op = OP_CODE_DISCONNECT;
     ssize_t w = write(session.req_pipe, &op, sizeof(op));
 
     int err = 0;
     if (w != (ssize_t)sizeof(op)) {
-        /* escrita falhou (por exemplo, servidor já fechou o outro lado) */
+        // escrita falhou (por exemplo, servidor já fechou o outro lado)
         err = 1;
     }
 
-    /* Fechar descritores abertos (se existirem) */
+    // Fechar descritores abertos (se existirem)
     if (session.req_pipe >= 0) {
         close(session.req_pipe);
         session.req_pipe = -1;
@@ -158,16 +161,16 @@ int pacman_disconnect() {
         session.notif_pipe = -1;
     }
 
-    /* Apagar os FIFOs do cliente do sistema de ficheiros */
+    // Apagar os FIFOs do cliente do sistema de ficheiros
     unlink(session.req_pipe_path);
     unlink(session.notif_pipe_path);
 
-    /* Limpar a sessão */
+    // Limpar a sessão
     session.id = -1;
     session.req_pipe_path[0] = '\0';
     session.notif_pipe_path[0] = '\0';
 
-    /* Retornar 0 em sucesso, 1 em erro (sem usar operador ternário) */
+    // Retornar 0 em sucesso, 1 em erro (sem usar operador ternário)
     if (err == 0) {
         return 0;
     } else {

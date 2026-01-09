@@ -18,6 +18,7 @@
 #include <stdbool.h>
 #include <signal.h>
 #include "protocol.h"
+#include <ctype.h>
 
 #define CONTINUE_PLAY 0
 #define NEXT_LEVEL 1
@@ -93,18 +94,40 @@ void sigusr1_handler(int sig) {
 
 // Extrai o ID do cliente do nome do pipe
 int extract_client_id(const char *pipe_name) {
-    // Formato esperado: "/tmp/123_request" ou "/tmp/123_notification"
+    
     const char *last_slash = strrchr(pipe_name, '/');
-    if (last_slash) {
-        return atoi(last_slash + 1);
+    if (!last_slash || !*(last_slash + 1)) {
+        return -1;
     }
-    return -1;
+
+    const char *p = last_slash + 1;
+
+    // O client_id no vosso cliente é numérico (ex: "1"), por isso exigimos dígitos no início
+    if (!isdigit((unsigned char)*p)) {
+        return -1;
+    }
+
+    int id = 0;
+    while (*p && isdigit((unsigned char)*p)) {
+        id = id * 10 + (*p - '0');
+        p++;
+    }
+
+    return id;
 }
 
 // Registra cliente quando conecta
 void register_client(int client_id) {
     pthread_mutex_lock(&clients_mutex);
-    
+
+    //Se já existe um cliente ativo com o mesmo ID, não criar um novo slot
+    for (int i = 0; i < MAX_GAMES; i++) {
+        if (clients[i].active && clients[i].id == client_id) {
+            pthread_mutex_unlock(&clients_mutex);
+            return;
+        }
+    }
+
     for (int i = 0; i < MAX_GAMES; i++) {
         if (!clients[i].active) {
             clients[i].active = 1;
@@ -113,21 +136,22 @@ void register_client(int client_id) {
             break;
         }
     }
-    
+
     pthread_mutex_unlock(&clients_mutex);
 }
 
 // Atualiza pontuação do cliente
 void update_client_points(int client_id, int points) {
     pthread_mutex_lock(&clients_mutex);
-    
+
     for (int i = 0; i < MAX_GAMES; i++) {
         if (clients[i].active && clients[i].id == client_id) {
             clients[i].points = points;
-            break;
+            pthread_mutex_unlock(&clients_mutex);
+            return;
         }
     }
-    
+
     pthread_mutex_unlock(&clients_mutex);
 }
 
@@ -484,18 +508,21 @@ void* session_manager_thread_fn(void* arg) {
     session_manager_args_t* args = (session_manager_args_t*)arg;
     board_t* board = args->board;
     int fd_notif = args->fd_notif;
-    Session* s = args->session;  
+    Session* s = args->session;
 
     sigset_t mask;
     sigemptyset(&mask);
     sigaddset(&mask, SIGUSR1);
     pthread_sigmask(SIG_BLOCK, &mask, NULL);
 
-
     //Enquanto o jogo estiver a decorrer, a thread continua a enviar o estado do tabuleiro ao cliente, se alguma thread definir s->game_running = 0, esta thread também termina
     while (*(args->game_running_ptr)) {
 
-        pthread_mutex_lock(&s->trinco);  
+        pthread_mutex_lock(&s->trinco);
+
+        
+        // Usamos s->client_id (já guardado em run_single_session)
+        update_client_points(s->client_id, board->pacmans[0].points);
 
         //Construir o header da atualização do tabuleiro
         update_header_t h;
@@ -503,14 +530,14 @@ void* session_manager_thread_fn(void* arg) {
         h.width = board->width;
         h.height = board->height;
         h.tempo = board->tempo;
-        h.victory = (s->game_result == NEXT_LEVEL);  
-        h.game_over = (s->game_result == DEAD_PACMAN || s->game_result == QUIT_GAME);  
+        h.victory = (s->game_result == NEXT_LEVEL);
+        h.game_over = (s->game_result == DEAD_PACMAN || s->game_result == QUIT_GAME);
         h.accumulated_points = board->pacmans[0].points;
 
         //Enviar o header ao cliente
         if (write(fd_notif, &h, sizeof(h)) <= 0) {
             s->game_running = 0;                    //Se não der para enviar, significa que o cliente se desconectou logo o jogo termina
-            pthread_mutex_unlock(&s->trinco);  
+            pthread_mutex_unlock(&s->trinco);
             break;
         }
 
@@ -518,8 +545,8 @@ void* session_manager_thread_fn(void* arg) {
         int total = board->width * board->height;
         char* buf = malloc(total);
         if (!buf) {
-            s->game_running = 0;  
-            pthread_mutex_unlock(&s->trinco);  
+            s->game_running = 0;
+            pthread_mutex_unlock(&s->trinco);
             break;
         }
 
@@ -528,14 +555,14 @@ void* session_manager_thread_fn(void* arg) {
         }
 
         if (write(fd_notif, buf, total) <= 0) {
-            s->game_running = 0;  
+            s->game_running = 0;
             free(buf);
-            pthread_mutex_unlock(&s->trinco);  
+            pthread_mutex_unlock(&s->trinco);
             break;
         }
         free(buf);
 
-        pthread_mutex_unlock(&s->trinco);  
+        pthread_mutex_unlock(&s->trinco);
 
         if (board->tempo > 0)
             sleep_ms(board->tempo);
@@ -619,6 +646,11 @@ int play_board_server(Session *s) {
 
 void run_single_session(connect_msg_t msg) {
     int client_id = extract_client_id(msg.req_pipe);        //Guardar o id do cleinte a partir do nome do pipe
+    if (client_id < 0) {
+        //Se isto acontecer, o tracking por ID vai falhar e o TOP5 pode ficar a zeros
+        fprintf(stderr, "Erro: não consegui extrair client_id do pipe: %s\n", msg.req_pipe);
+        return;
+    }
 
     int fd_pedidos = open(msg.req_pipe, O_RDONLY);          //Abrir FiFO, que é o que o clinte vai usar para enviar ao servidor os comandos PLAY e DISCONNECT
     if (fd_pedidos < 0) {
